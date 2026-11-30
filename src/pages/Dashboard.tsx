@@ -401,6 +401,7 @@ export default function Dashboard() {
 
   const isShowFinishedForYtd = (show: Show) => {
     const status = String(show.status || '').trim().toLowerCase();
+    if (status === 'not held') return false;
     if (status === 'completed' || status === 'finished') return true;
     if (!show.finishDate) return false;
     const finishDate = new Date(show.finishDate);
@@ -613,6 +614,7 @@ export default function Dashboard() {
 
     const now = new Date();
     const enriched = shows
+      .filter((show) => show.status !== 'Not Held')
       .map((show) => ({
         ...show,
         start: safeDate(show.startDate),

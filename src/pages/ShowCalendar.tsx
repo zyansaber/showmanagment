@@ -100,6 +100,7 @@ export default function ShowCalendar() {
   };
 
   const getShowTimelineStatus = (show: Show) => {
+    if (show.status === 'Not Held') return 'Not Held';
     const now = new Date();
     const start = parseISO(show.startDate);
     const end = parseISO(show.finishDate);
@@ -250,6 +251,7 @@ export default function ShowCalendar() {
     'Not Started': 'bg-slate-100 text-slate-700',
     'In Progress': 'bg-blue-100 text-blue-700',
     Finished: 'bg-emerald-100 text-emerald-700',
+    'Not Held': 'bg-amber-100 text-amber-800',
   };
 
   const stateStats = validShows.reduce((acc, show) => {

@@ -39,7 +39,7 @@ const DEFAULT_STATUS_OPTIONS: OrderStatusOption[] = [
 ];
 
 type DealerStatus = 'Pending' | 'Confirmed' | 'Cancelled';
-type ShowTimelineStatus = 'Finished' | 'Current' | 'Not Started';
+type ShowTimelineStatus = 'Finished' | 'Current' | 'Not Started' | 'Not Held';
 
 type ShowOrderWithContract = ShowOrder & {
   contractValue?: number;
@@ -86,6 +86,7 @@ const statusStyles: Record<DealerStatus, string> = {
 };
 
 const showStatusStyles: Record<ShowTimelineStatus, string> = {
+  'Not Held': 'bg-slate-100 text-slate-700 ring-1 ring-slate-200',
   Finished: 'bg-red-50 text-red-700 ring-1 ring-red-100',
   Current: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100',
   'Not Started': 'bg-amber-50 text-amber-700 ring-1 ring-amber-100',
@@ -183,6 +184,7 @@ const getTextColorForBackground = (hex: string) => {
 
 const deriveShowTimelineStatus = (show: Show): ShowTimelineStatus => {
   const normalized = (show.status || '').toLowerCase();
+  if (normalized === 'not held') return 'Not Held';
   if (normalized.includes('finish')) return 'Finished';
   if (normalized.includes('progress') || normalized.includes('current')) return 'Current';
   if (normalized.includes('not')) return 'Not Started';

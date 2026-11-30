@@ -1020,6 +1020,7 @@ export default function ShowDetail() {
       Pending: 'bg-orange-500',
       Rejected: 'bg-red-500',
       Cancelled: 'bg-red-500',
+      'Not Held': 'bg-amber-700',
       Done: 'bg-green-500',
       'In Progress': 'bg-blue-500',
       Blocked: 'bg-red-500',
@@ -1458,6 +1459,7 @@ export default function ShowDetail() {
                         <SelectItem value="Not Started">Not Started</SelectItem>
                         <SelectItem value="In Progress">In Progress</SelectItem>
                         <SelectItem value="Completed">Completed</SelectItem>
+                        {editedShow.status === 'Not Held' && <SelectItem value="Not Held">Not Held</SelectItem>}
                       </SelectContent>
                     </Select>
                   </div>
