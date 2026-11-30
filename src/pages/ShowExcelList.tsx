@@ -807,7 +807,12 @@ export default function ShowExcelList() {
                             field="name"
                             isEditing={editingCell?.showId === show.id && editingCell?.field === 'name'}
                           />
-                          {isFinished && (
+                          {show.status === 'Not Held' && (
+                            <span className="inline-block px-2 py-1 bg-amber-100 text-amber-800 rounded-full text-xs font-semibold w-fit">
+                              Not Held
+                            </span>
+                          )}
+                          {show.status !== 'Not Held' && isFinished && (
                             <span className="inline-block px-2 py-1 bg-green-100 text-green-800 rounded-full text-xs font-semibold w-fit">
                               finished
                             </span>

@@ -98,6 +98,9 @@ export default function ShowManagement() {
   }, []);
 
   const determineStatus = (show: Show): Show['status'] => {
+    const markedNotHeld = show.participationStatus === 'Not Held' || show.status === 'Not Held';
+    if (markedNotHeld && !show.teamMembers?.some(Boolean)) return 'Not Held';
+
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
@@ -172,7 +175,7 @@ export default function ShowManagement() {
     () =>
       shows.filter((show) => {
         try {
-          return Boolean(show && show.name && (activeYear === 2027 || normaliseState(show.siteLocation?.state)));
+          return Boolean(show && show.name && (activeYear === 2027 || show.status === 'Not Held' || normaliseState(show.siteLocation?.state)));
         } catch {
           return false;
         }
@@ -250,6 +253,7 @@ export default function ShowManagement() {
       'Not Started': 1,
       Finished: 2,
       Completed: 3,
+      'Not Held': 4,
     }),
     []
   );
