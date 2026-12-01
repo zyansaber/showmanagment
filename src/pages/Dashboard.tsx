@@ -455,12 +455,12 @@ export default function Dashboard() {
   const dealershipData = buildCompletedShowComparison(getDealershipName).sort((a, b) => a.label.localeCompare(b.label));
 
   const dealerByShowId = new Map<string, string>();
-  const dealerCounts = new Map<string, { name: string; showsHeld: number; orders: number; confirmed: number }>();
+  const dealerCounts = new Map<string, { name: string; showsHeld: number; orders: number; confirmed: number; newOrder: number; transferFromStock: number }>();
   for (const show of shows2026) {
     const name = getDealershipName(show).replace(/\s+/g, ' ');
     const key = name.toLowerCase();
     dealerByShowId.set(show.id, key);
-    const dealer = dealerCounts.get(key) ?? { name, showsHeld: 0, orders: 0, confirmed: 0 };
+    const dealer = dealerCounts.get(key) ?? { name, showsHeld: 0, orders: 0, confirmed: 0, newOrder: 0, transferFromStock: 0 };
     if (isShowFinishedForYtd(show)) dealer.showsHeld += 1;
     dealerCounts.set(key, dealer);
   }
@@ -469,7 +469,11 @@ export default function Dashboard() {
     const dealer = key && dealerCounts.get(key);
     if (!dealer) continue;
     dealer.orders += 1;
-    if (isConfirmationOrder(order)) dealer.confirmed += 1;
+    if (!isConfirmationOrder(order)) continue;
+    dealer.confirmed += 1;
+    const type = String(order.orderType || '').trim().toLowerCase();
+    if (type === 'transfer from stock') dealer.transferFromStock += 1;
+    else if (type === 'new order') dealer.newOrder += 1;
   }
   const dealerRows = Array.from(dealerCounts.values()).sort(
     (a, b) => b.orders - a.orders || a.name.localeCompare(b.name)
@@ -589,17 +593,15 @@ export default function Dashboard() {
     return { ...entry, percent };
   });
 
-  const orderTypes2026 = orders.reduce(
-    (acc, order) => {
-      const year = showYearById[order.showId];
-      if (year !== activeYear || !isConfirmationOrder(order)) return acc;
-      const type = String(order.orderType || '').trim().toLowerCase();
-      if (type === 'transfer from stock') acc.transferFromStock += 1;
-      else if (type === 'new order') acc.newOrder += 1;
-      return acc;
-    },
+  const orderTypes2026 = dealerRows.reduce(
+    (sum, row) => ({
+      transferFromStock: sum.transferFromStock + row.transferFromStock,
+      newOrder: sum.newOrder + row.newOrder,
+    }),
     { transferFromStock: 0, newOrder: 0 }
   );
+  const stockTransferRate = (stock: number, customer: number) =>
+    stock + customer > 0 ? `${((100 * stock) / (stock + customer)).toFixed(1)}%` : '—';
   const totalOrderTypes2026 = orderTypes2026.transferFromStock + orderTypes2026.newOrder;
   const transferPercent = totalOrderTypes2026 > 0 ? Math.round((orderTypes2026.transferFromStock / totalOrderTypes2026) * 100) : 0;
   const newOrderPercent = totalOrderTypes2026 > 0 ? Math.round((orderTypes2026.newOrder / totalOrderTypes2026) * 100) : 0;
@@ -1371,7 +1373,7 @@ export default function Dashboard() {
           <Card>
             <CardHeader>
               <CardTitle>Show Orders by Dealership</CardTitle>
-              <CardDescription>{activeYear} shows, grouped by the dealership assigned to each show. Confirmed orders are included in Show Orders.</CardDescription>
+              <CardDescription>{activeYear} shows, grouped by the dealership assigned to each show. Customer and Stock counts use confirmed orders. Stock Transfer % = Stock ÷ (Customer + Stock).</CardDescription>
             </CardHeader>
             <CardContent>
               {dealerRows.length > 0 ? (
@@ -1383,6 +1385,9 @@ export default function Dashboard() {
                         <th scope="col" className="p-3 text-right">Shows Held</th>
                         <th scope="col" className="p-3 text-right">Show Orders</th>
                         <th scope="col" className="p-3 text-right">Confirmed Orders</th>
+                        <th scope="col" className="p-3 text-right">Customer (New Order)</th>
+                        <th scope="col" className="p-3 text-right">Stock (Transfer from Stock)</th>
+                        <th scope="col" className="p-3 text-right">Stock Transfer %</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y">
@@ -1392,6 +1397,9 @@ export default function Dashboard() {
                           <td className="p-3 text-right">{row.showsHeld}</td>
                           <td className="p-3 text-right">{row.orders}</td>
                           <td className="p-3 text-right">{row.confirmed}</td>
+                          <td className="p-3 text-right">{row.newOrder}</td>
+                          <td className="p-3 text-right">{row.transferFromStock}</td>
+                          <td className="p-3 text-right">{stockTransferRate(row.transferFromStock, row.newOrder)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -1401,6 +1409,9 @@ export default function Dashboard() {
                         <td className="p-3 text-right">{dealerRows.reduce((sum, row) => sum + row.showsHeld, 0)}</td>
                         <td className="p-3 text-right">{dealerRows.reduce((sum, row) => sum + row.orders, 0)}</td>
                         <td className="p-3 text-right">{dealerRows.reduce((sum, row) => sum + row.confirmed, 0)}</td>
+                        <td className="p-3 text-right">{orderTypes2026.newOrder}</td>
+                        <td className="p-3 text-right">{orderTypes2026.transferFromStock}</td>
+                        <td className="p-3 text-right">{stockTransferRate(orderTypes2026.transferFromStock, orderTypes2026.newOrder)}</td>
                       </tr>
                     </tfoot>
                   </table>
