@@ -447,10 +447,31 @@ export default function Dashboard() {
     }));
   };
 
-  const dealershipData = buildCompletedShowComparison((show) => {
+  const getDealershipName = (show: Show) => {
     const name = show.dealership?.trim();
     return name && !['n/a', 'na'].includes(name.toLowerCase()) ? name : 'No dealership set';
-  }).sort((a, b) => a.label.localeCompare(b.label));
+  };
+
+  const dealershipData = buildCompletedShowComparison(getDealershipName).sort((a, b) => a.label.localeCompare(b.label));
+
+  const dealerByShowId = new Map<string, string>();
+  const dealerCounts = new Map<string, { name: string; orders: number; confirmed: number }>();
+  for (const show of shows2026) {
+    const name = getDealershipName(show).replace(/\s+/g, ' ');
+    const key = name.toLowerCase();
+    dealerByShowId.set(show.id, key);
+    if (!dealerCounts.has(key)) dealerCounts.set(key, { name, orders: 0, confirmed: 0 });
+  }
+  for (const order of orders) {
+    const key = order.showId && dealerByShowId.get(order.showId);
+    const dealer = key && dealerCounts.get(key);
+    if (!dealer) continue;
+    dealer.orders += 1;
+    if (isConfirmationOrder(order)) dealer.confirmed += 1;
+  }
+  const dealerRows = Array.from(dealerCounts.values()).sort(
+    (a, b) => b.orders - a.orders || a.name.localeCompare(b.name)
+  );
 
   const monthlyShowData = buildCompletedShowComparison((show) => {
     const date = new Date(show.startDate || show.finishDate || '');
@@ -1078,10 +1099,11 @@ export default function Dashboard() {
 
       {/* Main Content Tabs */}
       <Tabs defaultValue="employees" className="space-y-6">
-        <TabsList className="bg-white">
+        <TabsList className="h-auto flex-wrap bg-white">
           <TabsTrigger value="employees">Employee Performance</TabsTrigger>
           <TabsTrigger value="shows">Show Analytics</TabsTrigger>
           <TabsTrigger value="caravans">Caravan Distribution</TabsTrigger>
+          <TabsTrigger value="dealership">Dealership</TabsTrigger>
         </TabsList>
 
         {/* Employee Performance Tab */}
@@ -1342,6 +1364,47 @@ export default function Dashboard() {
               </CardContent>
             </Card>
           </div>
+        </TabsContent>
+        <TabsContent value="dealership">
+          <Card>
+            <CardHeader>
+              <CardTitle>Show Orders by Dealership</CardTitle>
+              <CardDescription>{activeYear} shows, grouped by the dealership assigned to each show. Confirmed orders are included in Show Orders.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {dealerRows.length > 0 ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm tabular-nums">
+                    <thead className="border-b text-slate-600">
+                      <tr>
+                        <th scope="col" className="p-3 text-left">Dealership</th>
+                        <th scope="col" className="p-3 text-right">Show Orders</th>
+                        <th scope="col" className="p-3 text-right">Confirmed Orders</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {dealerRows.map((row) => (
+                        <tr key={row.name}>
+                          <th scope="row" className="p-3 text-left font-medium">{row.name}</th>
+                          <td className="p-3 text-right">{row.orders}</td>
+                          <td className="p-3 text-right">{row.confirmed}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot className="border-t font-semibold">
+                      <tr>
+                        <th scope="row" className="p-3 text-left">Total</th>
+                        <td className="p-3 text-right">{dealerRows.reduce((sum, row) => sum + row.orders, 0)}</td>
+                        <td className="p-3 text-right">{dealerRows.reduce((sum, row) => sum + row.confirmed, 0)}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              ) : (
+                <p className="py-8 text-center text-gray-500">No shows for {activeYear}.</p>
+              )}
+            </CardContent>
+          </Card>
         </TabsContent>
       </Tabs>
     </div>
