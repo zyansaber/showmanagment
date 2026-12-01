@@ -455,12 +455,14 @@ export default function Dashboard() {
   const dealershipData = buildCompletedShowComparison(getDealershipName).sort((a, b) => a.label.localeCompare(b.label));
 
   const dealerByShowId = new Map<string, string>();
-  const dealerCounts = new Map<string, { name: string; orders: number; confirmed: number }>();
+  const dealerCounts = new Map<string, { name: string; showsHeld: number; orders: number; confirmed: number }>();
   for (const show of shows2026) {
     const name = getDealershipName(show).replace(/\s+/g, ' ');
     const key = name.toLowerCase();
     dealerByShowId.set(show.id, key);
-    if (!dealerCounts.has(key)) dealerCounts.set(key, { name, orders: 0, confirmed: 0 });
+    const dealer = dealerCounts.get(key) ?? { name, showsHeld: 0, orders: 0, confirmed: 0 };
+    if (isShowFinishedForYtd(show)) dealer.showsHeld += 1;
+    dealerCounts.set(key, dealer);
   }
   for (const order of orders) {
     const key = order.showId && dealerByShowId.get(order.showId);
@@ -1378,6 +1380,7 @@ export default function Dashboard() {
                     <thead className="border-b text-slate-600">
                       <tr>
                         <th scope="col" className="p-3 text-left">Dealership</th>
+                        <th scope="col" className="p-3 text-right">Shows Held</th>
                         <th scope="col" className="p-3 text-right">Show Orders</th>
                         <th scope="col" className="p-3 text-right">Confirmed Orders</th>
                       </tr>
@@ -1386,6 +1389,7 @@ export default function Dashboard() {
                       {dealerRows.map((row) => (
                         <tr key={row.name}>
                           <th scope="row" className="p-3 text-left font-medium">{row.name}</th>
+                          <td className="p-3 text-right">{row.showsHeld}</td>
                           <td className="p-3 text-right">{row.orders}</td>
                           <td className="p-3 text-right">{row.confirmed}</td>
                         </tr>
@@ -1394,6 +1398,7 @@ export default function Dashboard() {
                     <tfoot className="border-t font-semibold">
                       <tr>
                         <th scope="row" className="p-3 text-left">Total</th>
+                        <td className="p-3 text-right">{dealerRows.reduce((sum, row) => sum + row.showsHeld, 0)}</td>
                         <td className="p-3 text-right">{dealerRows.reduce((sum, row) => sum + row.orders, 0)}</td>
                         <td className="p-3 text-right">{dealerRows.reduce((sum, row) => sum + row.confirmed, 0)}</td>
                       </tr>
