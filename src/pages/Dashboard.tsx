@@ -454,6 +454,7 @@ export default function Dashboard() {
 
   const dealershipData = buildCompletedShowComparison(getDealershipName).sort((a, b) => a.label.localeCompare(b.label));
 
+  const [dealerModelGroup, setDealerModelGroup] = useState<'SRM/SRV' | 'Other'>('SRM/SRV');
   const dealerByShowId = new Map<string, string>();
   const dealerCounts = new Map<string, { name: string; showsHeld: number; orders: number; confirmed: number; newOrder: number; transferFromStock: number }>();
   for (const show of shows2026) {
@@ -464,16 +465,23 @@ export default function Dashboard() {
     if (isShowFinishedForYtd(show)) dealer.showsHeld += 1;
     dealerCounts.set(key, dealer);
   }
+  const orderTypes2026 = { transferFromStock: 0, newOrder: 0 };
   for (const order of orders) {
     const key = order.showId && dealerByShowId.get(order.showId);
     const dealer = key && dealerCounts.get(key);
     if (!dealer) continue;
-    dealer.orders += 1;
-    if (!isConfirmationOrder(order)) continue;
-    dealer.confirmed += 1;
+    const confirmed = isConfirmationOrder(order);
     const type = String(order.orderType || '').trim().toLowerCase();
-    if (type === 'transfer from stock') dealer.transferFromStock += 1;
-    else if (type === 'new order') dealer.newOrder += 1;
+    const orderKind = type === 'transfer from stock' ? 'transferFromStock' : type === 'new order' ? 'newOrder' : null;
+    if (confirmed && orderKind) orderTypes2026[orderKind] += 1;
+
+    const modelGroup = /^SR[MV]/i.test(String(order.model ?? '').trim()) ? 'SRM/SRV' : 'Other';
+    if (modelGroup !== dealerModelGroup) continue;
+    dealer.orders += 1;
+    if (confirmed) {
+      dealer.confirmed += 1;
+      if (orderKind) dealer[orderKind] += 1;
+    }
   }
   const dealerRows = Array.from(dealerCounts.values()).sort(
     (a, b) => b.orders - a.orders || a.name.localeCompare(b.name)
@@ -593,7 +601,7 @@ export default function Dashboard() {
     return { ...entry, percent };
   });
 
-  const orderTypes2026 = dealerRows.reduce(
+  const dealerOrderTypes = dealerRows.reduce(
     (sum, row) => ({
       transferFromStock: sum.transferFromStock + row.transferFromStock,
       newOrder: sum.newOrder + row.newOrder,
@@ -1373,9 +1381,19 @@ export default function Dashboard() {
           <Card>
             <CardHeader>
               <CardTitle>Show Orders by Dealership</CardTitle>
-              <CardDescription>{activeYear} shows, grouped by the dealership assigned to each show. Customer and Stock counts use confirmed orders. Stock Transfer % = Stock ÷ (Customer + Stock).</CardDescription>
+              <CardDescription>Shows Held counts all completed shows in {activeYear}. Order figures use the selected model group. Customer and Stock counts use confirmed orders. Stock Transfer % = Stock ÷ (Customer + Stock).</CardDescription>
             </CardHeader>
             <CardContent>
+              <div role="group" aria-label="Model group" className="mb-4 flex gap-2">
+                {(['SRM/SRV', 'Other'] as const).map((group) => (
+                  <Button key={group} type="button" size="sm"
+                    variant={dealerModelGroup === group ? 'default' : 'outline'}
+                    aria-pressed={dealerModelGroup === group}
+                    onClick={() => setDealerModelGroup(group)}>
+                    {group}
+                  </Button>
+                ))}
+              </div>
               {dealerRows.length > 0 ? (
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm tabular-nums">
@@ -1409,9 +1427,9 @@ export default function Dashboard() {
                         <td className="p-3 text-right">{dealerRows.reduce((sum, row) => sum + row.showsHeld, 0)}</td>
                         <td className="p-3 text-right">{dealerRows.reduce((sum, row) => sum + row.orders, 0)}</td>
                         <td className="p-3 text-right">{dealerRows.reduce((sum, row) => sum + row.confirmed, 0)}</td>
-                        <td className="p-3 text-right">{orderTypes2026.newOrder}</td>
-                        <td className="p-3 text-right">{orderTypes2026.transferFromStock}</td>
-                        <td className="p-3 text-right">{stockTransferRate(orderTypes2026.transferFromStock, orderTypes2026.newOrder)}</td>
+                        <td className="p-3 text-right">{dealerOrderTypes.newOrder}</td>
+                        <td className="p-3 text-right">{dealerOrderTypes.transferFromStock}</td>
+                        <td className="p-3 text-right">{stockTransferRate(dealerOrderTypes.transferFromStock, dealerOrderTypes.newOrder)}</td>
                       </tr>
                     </tfoot>
                   </table>
