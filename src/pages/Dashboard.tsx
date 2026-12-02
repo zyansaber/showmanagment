@@ -1,4 +1,8 @@
 import { activeYear, targetField } from '@/lib/showYear';
+import { Link } from 'react-router-dom';
+import { CalendarDays, List } from 'lucide-react';
+import { datesNeedReview, isoDay, localDay } from '@/lib/showPlanning';
+import ShowSizeTag from '@/components/ShowSizeTag';
 import { importedFinance } from '@/lib/financeSummary';
 import { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -403,10 +407,8 @@ export default function Dashboard() {
     const status = String(show.status || '').trim().toLowerCase();
     if (status === 'not held') return false;
     if (status === 'completed' || status === 'finished') return true;
-    if (!show.finishDate) return false;
-    const finishDate = new Date(show.finishDate);
-    if (Number.isNaN(finishDate.getTime())) return false;
-    return finishDate.getTime() <= Date.now();
+    const finish = isoDay(show.finishDate);
+    return Boolean(finish && finish < localDay());
   };
 
   const finishedShows2026 = shows2026.filter(isShowFinishedForYtd);
@@ -713,6 +715,8 @@ export default function Dashboard() {
       id: showEntry.id,
       name: showEntry.name || 'Unnamed show',
       dealership: showEntry.dealership || '',
+      showSize: showEntry.showSize,
+      estimated: showEntry.showSizeEstimated,
       startLabel,
       endLabel,
       salesActual,
@@ -764,6 +768,15 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
+      <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white px-5 py-5 shadow-sm">
+        <div><h2 className="text-3xl font-semibold tracking-tight text-slate-900">{activeYear} Show Dashboard</h2>
+          <p className="mt-1 text-sm text-slate-600">{totalShows2026} shows in the programme · {shows2026.filter(datesNeedReview).length} with dates to confirm</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline"><Link to={'/calendar?year=' + activeYear}><CalendarDays className="mr-2 h-4 w-4" />Calendar</Link></Button>
+          <Button asChild><Link to={'/shows?year=' + activeYear}><List className="mr-2 h-4 w-4" />Manage shows</Link></Button>
+        </div>
+      </section>
       <Card className="hover:shadow-lg transition-shadow border-blue-100">
         <CardHeader className="sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
@@ -803,6 +816,7 @@ export default function Dashboard() {
                       <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 shadow-sm">
                         <p className="text-[11px] uppercase tracking-wide text-slate-500">{entry.title}</p>
                         <p className="text-lg font-bold text-slate-900">{entry.data.name}</p>
+                        {entry.data.showSize && <ShowSizeTag size={entry.data.showSize} estimated={entry.data.estimated} />}
                         <p className="text-xs text-slate-600">
                           {entry.data.startLabel} → {entry.data.endLabel}
                         </p>

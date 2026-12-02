@@ -202,13 +202,14 @@ export async function parseFinanceWorkbook(data: ArrayBuffer): Promise<FinanceEx
       !month2027 && (!start || start.startsWith('2026-')) && (!finish || finish.startsWith('2026-')) &&
       ![2, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 21, 25]
         .some((col) => getCell(row, col).value !== null && getCell(row, col).text.trim() !== '')) continue;
-    if (!text(1) || (!text(3) && !month2027)) throw new Error(`Row ${rowNumber}: Show and Dealership are required (or fill Month 2027 for a planned show).`);
+    const showId = text(25);
+    if (!text(1) || (!showId && !text(3) && !month2027)) throw new Error(`Row ${rowNumber}: Show and Dealership are required (or fill Month 2027 for a planned show).`);
     if (start && finish && start.slice(0, 4) !== finish.slice(0, 4)) throw new Error(`Row ${rowNumber}: both dates must use the same year, either 2026 reference dates or 2027 dates.`);
     if (start && finish && finish < start) throw new Error(`Row ${rowNumber}: Finish date must be on or after Start date.`);
     const referenceDates = start.startsWith('2026-') || finish.startsWith('2026-');
     const startDate = referenceDates ? '' : start;
     const finishDate = referenceDates ? '' : finish;
-    if (!referenceDates && (!startDate || !finishDate) && !month2027) throw new Error(`Row ${rowNumber}: fill both 2027 dates or Month 2027.`);
+    if (!showId && !referenceDates && (!startDate || !finishDate) && !month2027) throw new Error(`Row ${rowNumber}: fill both 2027 dates or Month 2027.`);
     const status = text(4) || 'Not Started';
     if (!['Not Started', 'In Progress', 'Completed', 'Finished', 'Cancelled'].includes(status)) throw new Error(`Row ${rowNumber}: Schedule must be Not Started, In Progress, Completed, Finished or Cancelled.`);
     const totalBudget = num(6), dealerBudget = num(7), factoryBudget = num(8);
@@ -216,7 +217,6 @@ export async function parseFinanceWorkbook(data: ArrayBuffer): Promise<FinanceEx
     if ((dealerBudget || factoryBudget) && Math.abs(totalBudget - dealerBudget - factoryBudget) > 0.01) throw new Error(`Row ${rowNumber}: Total budget must equal Dealer budget + Factory budget (or leave both breakdowns blank).`);
     const showSales = num(15, true), salesByShowTeam = num(16, true), salesByNetwork = num(17, true), salesOffice = num(18, true);
     if (salesByShowTeam + salesByNetwork + salesOffice > showSales) throw new Error(`Row ${rowNumber}: sales breakdown cannot exceed Sold.`);
-    const showId = text(25);
     if (showId && !/^[A-Za-z0-9_-]+$/.test(showId)) throw new Error(`Row ${rowNumber}: invalid Show ID.`);
     results.push({
       showId, showName: text(1), dealership: text(3), internalSalesOrderNumber: text(2),
@@ -233,7 +233,7 @@ export async function parseFinanceWorkbook(data: ArrayBuffer): Promise<FinanceEx
   return results;
 }
 
-type ExistingShow = { id: string; name?: string; dealership?: string; startDate?: string; referenceStartDate2026?: string };
+type ExistingShow = { id: string; name?: string; dealership?: string; startDate?: string; finishDate?: string; dateStatus?: string; dateBasis?: string; referenceStartDate2026?: string };
 type ExistingInternalOrder = { id?: string; showId?: string; internalSalesOrderNumber?: string };
 export function prepareFinanceImport(rows: FinanceExportRow[], shows: Record<string, ExistingShow>, internalOrders: Record<string, ExistingInternalOrder>, newId: () => string) {
   const updates: Record<string, unknown> = {};
@@ -255,6 +255,12 @@ export function prepareFinanceImport(rows: FinanceExportRow[], shows: Record<str
     }
     if (seen.has(id)) throw new Error(`Multiple rows match ${row.showName}.`);
     seen.add(id);
+    const existing = shows[id];
+    if ((existing?.dateStatus || existing?.dateBasis) &&
+      ((existing.startDate || '') !== row.startDate || (existing.finishDate || '') !== row.finishDate)) {
+      updates[`shows/${id}/dateStatus`] = row.startDate && row.finishDate ? 'Provisional' : null;
+      updates[`shows/${id}/dateBasis`] = null;
+    }
     updates[`shows/${id}/year`] = 2027;
     for (const key of ['month2027', 'referenceStartDate2026', 'referenceFinishDate2026'] as const) {
       if (row[key] !== undefined) updates[`shows/${id}/${key}`] = row[key];

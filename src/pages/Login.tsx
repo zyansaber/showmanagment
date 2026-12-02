@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -9,6 +9,8 @@ import { useAuth } from '@/context/AuthContext';
 
 export default function Login() {
   const navigate = useNavigate();
+  const from = useLocation().state?.from;
+  const destination = typeof from === 'string' && /^\/(?![/\\])/.test(from) ? from : '/';
   const auth = useAuth();
   const [username, setUsername] = useState('admin');
   const [password, setPassword] = useState('admin');
@@ -18,7 +20,7 @@ export default function Login() {
   const [isRegistering, setIsRegistering] = useState(false);
 
   if (auth.user) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={destination} replace />;
   }
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -31,7 +33,7 @@ export default function Login() {
       return;
     }
     toast.success('Login successful');
-    navigate('/');
+    navigate(destination, { replace: true });
   };
 
   const handleRegister = async (event: React.FormEvent<HTMLFormElement>) => {

@@ -16,6 +16,7 @@ const fixture = {
 };
 const mock = `
 import { activeYear, yearPath } from '/src/lib/showYear.ts';
+import { mergeShowFields } from '/src/lib/showPlanning.ts';
 const read = () => JSON.parse(localStorage.getItem('test-db'));
 const lookup = (root, path) => path.split('/').reduce((value, key) => value?.[key], root) ?? null;
 const put = (root, path, value) => { const parts = path.split('/'); let node = root; for (const part of parts.slice(0, -1)) node = node[part] ??= {}; if (value === null) delete node[parts.at(-1)]; else node[parts.at(-1)] = value; };
@@ -25,7 +26,19 @@ export const dbSet = async (path, value) => { const root = read(); put(root, yea
 export const dbUpdate = async (path, values) => { const root = read(); for (const [key, value] of Object.entries(values)) put(root, yearPath(path) + '/' + key, value); localStorage.setItem('test-db', JSON.stringify(root)); };
 export const dbRemove = async (path) => dbSet(path, null);
 export const dbPush = async (path, value) => { const id = crypto.randomUUID(); await dbSet(path + '/' + id, value); return id; };
-export const dbSubscribe = (path, callback) => { dbGet(path).then(callback); return () => {}; };
+export const dbSubscribe = (path, callback) => {
+  const refresh = () => dbGet(path).then(callback);
+  refresh(); window.addEventListener('test-shows-changed', refresh);
+  return () => window.removeEventListener('test-shows-changed', refresh);
+};
+export const dbSaveShowFields = async (key, before, changes) => {
+  const current = await dbGet('shows/' + key);
+  if (!current) throw Error('Show no longer available');
+  const result = mergeShowFields(before, current, changes);
+  await dbSet('shows/' + key, result);
+  window.dispatchEvent(new Event('test-shows-changed'));
+  return result;
+};
 export const dbImport2027 = async (updates) => { if (activeYear !== 2027) throw Error('wrong year'); const root = read(); for (const [path, value] of Object.entries(updates)) put(root, 'years/2027/' + path, value); localStorage.setItem('test-db', JSON.stringify(root)); };
 export const schedulingDbGet = async () => null;
 export const schedulingDbSet = async () => {};
@@ -35,7 +48,8 @@ export const schedulingDbPush = async () => 'test-id';
 export const uploadStorageFile = async () => 'test-file';
 `;
 
-const browser = await chromium.launch({ headless: true, channel: process.env.BROWSER_CHANNEL || 'msedge' });
+const browser = await chromium.launch({ headless: true, ...(process.env.CHROMIUM_EXECUTABLE
+  ? { executablePath: process.env.CHROMIUM_EXECUTABLE } : { channel: process.env.BROWSER_CHANNEL || 'msedge' }) });
 try {
   const context = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
   await context.addInitScript((data) => {

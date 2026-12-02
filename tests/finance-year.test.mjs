@@ -36,7 +36,10 @@ test('explicit URLs win, legacy public links always resolve to 2026', () => {
   assert.equal(resolveShowYear('?year=2027', '/budget', '2026'), 2027);
   assert.equal(resolveShowYear('?year=2026', '/budget', '2027'), 2026);
   assert.equal(resolveShowYear('', '/budget', '2027'), 2027);
-  assert.equal(resolveShowYear('?year=2099', '/budget', null), 2026);
+  assert.equal(resolveShowYear('?year=2099', '/budget', null), 2027);
+  assert.equal(resolveShowYear('', '/', null), 2027);
+  assert.equal(resolveShowYear('', '/calendar', null), 2027);
+  assert.equal(resolveShowYear('', '/calendar', '2026'), 2026);
   assert.equal(resolveShowYear('', '/ticket-confirm/abc', '2027'), 2026);
   assert.equal(resolveShowYear('?year=2027', '/ticket-confirm/abc', '2026'), 2027);
 });
@@ -196,4 +199,15 @@ test('older templates without Month 2027 remain importable and do not clear a sa
   const rows = await parseFinanceWorkbook(buffer);
   assert.equal(rows[0].month2027, undefined);
   assert.equal(prepareFinanceImport(rows, {}, {}, () => 'old-template').updates['shows/old-template/month2027'], undefined);
+});
+
+
+test('an existing 2027 schedule record can round-trip before its dealer and dates are known', async () => {
+  const incomplete = { ...sample, showId: 'planned', dealership: '', startDate: '', finishDate: '', month2027: '', showDuration: 0 };
+  const rows = await parseFinanceWorkbook(await exportFinanceWorkbook([incomplete]));
+  const prepared = prepareFinanceImport(rows, { planned: { id: 'planned', name: sample.showName } }, {}, () => 'unused');
+  assert.equal(prepared.created, 0);
+  assert.equal(prepared.updated, 1);
+  assert.equal(prepared.updates['shows/planned/startDate'], '');
+  assert.throws(() => prepareFinanceImport(rows, {}, {}, () => 'unused'), /Unknown 2027 Show ID/);
 });

@@ -1,16 +1,20 @@
 import { activeYear, targetField, salesField } from '@/lib/showYear';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import AustraliaMap from '@/components/AustraliaMap';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Download, MapPin, Plus, Search, SortAsc, SortDesc, Trash2, Upload } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import ShowPlanningEditor from '@/components/ShowPlanningEditor';
+import ShowSizeTag from '@/components/ShowSizeTag';
+import { useShowDirectory } from '@/hooks/useShowDirectory';
+import { canonicalSize, changedFields, dateState, datesNeedReview, localDay, showDateOrder, showDates, showSizes, timelineStatus } from '@/lib/showPlanning';
+import { ArrowDownWideNarrow, ArrowUpWideNarrow, CalendarDays, ChevronDown, Download, MapPin, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
-import { dbGet, dbRemove, dbSet, dbUpdate } from '@/lib/firebase';
-import type { Show } from '@/types';
+import { dbRemove, dbSaveShowFields, dbSet, dbUpdate } from '@/lib/firebase';
+import type { DirectoryShow as Show } from '@/lib/showPlanning';
 import { toast } from 'sonner';
 
 type StateStats = {
@@ -44,32 +48,13 @@ const normaliseState = (state: string | undefined | null): string | null => {
   return trimmed.toUpperCase();
 };
 
-const formatCurrency = (value: number) =>
-  value > 0 ? value.toLocaleString('en-AU', { maximumFractionDigits: 0 }) : 'N/A';
-
-const formatNumber = (value: number) =>
-  value > 0 ? value.toLocaleString('en-AU', { maximumFractionDigits: 0 }) : 'N/A';
-
-const formatDate = (value: string | undefined) => {
-  if (!value) return 'N/A';
-  const trimmed = value.trim();
-  if (!trimmed) return 'N/A';
-  const normalised = trimmed.toLowerCase();
-  if (normalised === 'n/a' || normalised === 'na') return 'N/A';
-  const parsed = new Date(trimmed);
-  if (Number.isNaN(parsed.getTime())) return trimmed;
-  return parsed.toLocaleDateString('en-AU', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  });
-};
-
 export default function ShowManagement() {
   const navigate = useNavigate();
-  const [shows, setShows] = useState<Show[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { shows, keys, loading, error } = useShowDirectory();
+  const [editing, setEditing] = useState<Show | null>(null);
+  const [focus, setFocus] = useState('All shows');
+  const [size, setSize] = useState('');
+  const today = localDay();
   const [selectedState, setSelectedState] = useState<string>('All');
   const [isExporting, setIsExporting] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
@@ -81,107 +66,23 @@ export default function ShowManagement() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    const loadShows = async () => {
-      try {
-        const showsData = await dbGet('shows');
-        setShows(showsData ? Object.values(showsData) : []);
-        setError(null);
-      } catch (err) {
-        console.error('Error loading shows:', err);
-        setError('Failed to load show data. Please try again later.');
-      } finally {
-        setLoading(false);
+    if (activeYear !== 2026) return;
+    for (const show of shows) {
+      const status = timelineStatus(show, today);
+      if (status !== show.status) {
+        dbUpdate(`shows/${keys.get(show.id)}`, { status }).catch(() => toast.error('Unable to update show status.'));
       }
-    };
-
-    loadShows();
-  }, []);
-
-  const determineStatus = (show: Show): Show['status'] => {
-    const markedNotHeld = show.participationStatus === 'Not Held' || show.status === 'Not Held';
-    if (markedNotHeld && !show.teamMembers?.some(Boolean)) return 'Not Held';
-
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
-    const start = show.startDate ? new Date(show.startDate) : null;
-    const finish = show.finishDate ? new Date(show.finishDate) : null;
-
-    if (start && !Number.isNaN(start.getTime())) start.setHours(0, 0, 0, 0);
-    if (finish && !Number.isNaN(finish.getTime())) finish.setHours(0, 0, 0, 0);
-
-    if (start && !Number.isNaN(start.getTime()) && today < start) {
-      return 'Not Started';
     }
+  }, [shows, keys, today]);
 
-    if (finish && !Number.isNaN(finish.getTime()) && today > finish) {
-      return 'Finished';
-    }
-
-    if (
-      start &&
-      !Number.isNaN(start.getTime()) &&
-      finish &&
-      !Number.isNaN(finish.getTime()) &&
-      today >= start &&
-      today <= finish
-    ) {
-      return 'In Progress';
-    }
-
-    if (start && !Number.isNaN(start.getTime()) && !finish) {
-      return today >= start ? 'In Progress' : 'Not Started';
-    }
-
-    if (finish && !Number.isNaN(finish.getTime()) && !start) {
-      return today > finish ? 'Finished' : 'In Progress';
-    }
-
-    return 'Not Started';
-  };
-
-  useEffect(() => {
-    const syncStatuses = async () => {
-      if (shows.length === 0) return;
-
-      const updatedShows: Show[] = [];
-      const statusUpdates: { id: string; status: Show['status'] }[] = [];
-
-      for (const show of shows) {
-        const computedStatus = determineStatus(show);
-        if (computedStatus !== show.status && show.id) {
-          statusUpdates.push({ id: show.id, status: computedStatus });
-          updatedShows.push({ ...show, status: computedStatus });
-        } else {
-          updatedShows.push(show);
-        }
-      }
-
-      if (statusUpdates.length === 0) return;
-
-      setShows(updatedShows);
-
-      await Promise.all(
-        statusUpdates.map(({ id, status }) =>
-          dbUpdate(`shows/${id}`, { status } as unknown as Record<string, unknown>)
-        )
-      );
-    };
-
-    syncStatuses();
-  }, [shows]);
-
-  const validShows = useMemo(
-    () =>
-      shows.filter((show) => {
-        try {
-          return Boolean(show && show.name && (activeYear === 2027 || show.status === 'Not Held' || normaliseState(show.siteLocation?.state)));
-        } catch {
-          return false;
-        }
-      }),
-    [shows]
-  );
+  const validShows = useMemo(() => shows.filter(show => Boolean(show.name)), [shows]);
+  const dealerPending = (show: Show) => !show.dealership?.trim() || /^tbc$/i.test(show.dealership.trim());
+  const dealers = Array.from(new Set(validShows.filter(s => !dealerPending(s)).map(s => s.dealership))).sort();
+  const summaries = [
+    { label: 'All shows', count: validShows.length },
+    { label: 'Dates to confirm', count: validShows.filter(datesNeedReview).length },
+    { label: 'Dealer TBC', count: validShows.filter(dealerPending).length },
+  ];
 
   const stateStats = useMemo(() => {
     return validShows.reduce((acc, show) => {
@@ -232,67 +133,22 @@ export default function ShowManagement() {
     return qi === lowerQuery.length;
   };
 
-  const searchedShows = useMemo(() => {
-    if (!searchTerm.trim()) return filteredShows;
-
-    return filteredShows.filter((show) => {
-      const state = normaliseState(show.siteLocation?.state) || '';
-      return (
-        fuzzyMatch(searchTerm, show.name) ||
-        fuzzyMatch(searchTerm, show.dealership) ||
-        fuzzyMatch(searchTerm, show.siteLocation?.suburb) ||
-        fuzzyMatch(searchTerm, state) ||
-        fuzzyMatch(searchTerm, show.status)
-      );
-    });
-  }, [filteredShows, searchTerm]);
-
-  const statusPriority = useMemo<Record<Show['status'], number>>(
-    () => ({
-      'In Progress': 0,
-      'Not Started': 1,
-      Finished: 2,
-      Completed: 3,
-      'Not Held': 4,
-    }),
-    []
-  );
-
   const sortedShows = useMemo(() => {
-    return [...searchedShows].sort((a, b) => {
-      const statusDiff = (statusPriority[a.status] ?? 99) - (statusPriority[b.status] ?? 99);
-      if (statusDiff !== 0) return statusDiff;
-
-      const direction = sortDirection === 'asc' ? 1 : -1;
-
-      if (sortKey === 'name') {
-        return a.name.localeCompare(b.name) * direction;
-      }
-
-      const dateA = a.startDate ? new Date(a.startDate).getTime() : 0;
-      const dateB = b.startDate ? new Date(b.startDate).getTime() : 0;
-
-      return (dateA - dateB) * direction;
+    const query = searchTerm.trim().toLowerCase();
+    const matching = filteredShows.filter(show =>
+      (focus !== 'Dates to confirm' || datesNeedReview(show)) &&
+      (focus !== 'Dealer TBC' || dealerPending(show)) &&
+      (!size || canonicalSize(show.showSize) === size) &&
+      (!query || [show.name, show.dealership, show.eventType, show.showSize, show.siteLocation?.suburb,
+        show.siteLocation?.state, timelineStatus(show, today)].some(value => fuzzyMatch(query, value)))
+    );
+    const direction = sortDirection === 'asc' ? 1 : -1;
+    return matching.sort((a, b) => {
+      const order = sortKey === 'name' ? a.name.localeCompare(b.name)
+        : showDateOrder(a, activeYear).localeCompare(showDateOrder(b, activeYear)) || a.name.localeCompare(b.name);
+      return direction * order;
     });
-  }, [searchedShows, sortDirection, sortKey, statusPriority]);
-
-  const searchSuggestions = useMemo(() => {
-    if (!searchTerm.trim()) return [] as string[];
-    const names = Array.from(new Set(validShows.map((show) => show.name?.trim()).filter(Boolean)));
-    return names
-      .filter((name) => fuzzyMatch(searchTerm, name || ''))
-      .slice(0, 5) as string[];
-  }, [searchTerm, validShows]);
-
-  const handleStateSelect = (state: string) => {
-    setSelectedState(state);
-  };
-
-  const handleRowClick = (id: string | undefined) => {
-    if (id) {
-      navigate(`/show/${id}`);
-    }
-  };
+  }, [filteredShows, focus, size, searchTerm, sortDirection, sortKey, today]);
 
   const handleDeleteShow = async (id: string | undefined, name?: string) => {
     if (!id) return;
@@ -304,8 +160,7 @@ export default function ShowManagement() {
     if (!confirmed) return;
 
     try {
-      await dbRemove(`shows/${id}`);
-      setShows((prev) => prev.filter((show) => show.id !== id));
+      await dbRemove(`shows/${keys.get(id) || id}`);
       toast.success('Show deleted successfully');
     } catch (err) {
       console.error('Error deleting show:', err);
@@ -320,6 +175,7 @@ export default function ShowManagement() {
       const newShow: Show = {
         id,
         name: 'New Show',
+        year: activeYear,
         siteLocation: {
           number: '',
           street: '',
@@ -348,7 +204,6 @@ export default function ShowManagement() {
       };
 
       await dbSet(`shows/${id}`, newShow as unknown as Record<string, unknown>);
-      setShows((prev) => [...prev, newShow]);
       toast.success('New show created. You can now add details.');
       navigate(`/show/${id}`);
     } catch (err) {
@@ -384,6 +239,7 @@ export default function ShowManagement() {
     'Layout Address',
     'SAP Expense Code',
     'Status',
+    'Show Size', 'Event Type', 'Date Status', ...(activeYear === 2027 ? ['Planning Month'] : []),
   ];
 
   const escapeCsvValue = (value: unknown) => {
@@ -426,7 +282,8 @@ export default function ShowManagement() {
         show.standSize,
         show.layoutAddress,
         show.sapExpenseCode,
-        show.status,
+        show.status, show.showSize, show.eventType, show.dateStatus,
+        ...(activeYear === 2027 ? [show.month2027] : []),
       ]);
 
       const csvContent = [
@@ -561,6 +418,10 @@ export default function ShowManagement() {
           ...existing,
           id,
           name: getUpdatedText('Name', cells, existing.name),
+          showSize: canonicalSize(getUpdatedText('Show Size', cells, existing.showSize)) || existing.showSize,
+          eventType: getUpdatedText('Event Type', cells, existing.eventType),
+          dateStatus: getUpdatedText('Date Status', cells, existing.dateStatus),
+          ...(activeYear === 2027 ? { month2027: getUpdatedText('Planning Month', cells, existing.month2027) } : {}),
           dealership: getUpdatedText('Dealership', cells, existing.dealership),
           siteLocation: {
             ...(existing.siteLocation || {}),
@@ -591,13 +452,17 @@ export default function ShowManagement() {
 
         const cleanedData = stripUndefined(updatedData);
 
-        await dbUpdate(`shows/${id}`, cleanedData as unknown as Record<string, unknown>);
+        const { siteLocation, ...fields } = cleanedData;
+        const proposed = { ...fields, ...Object.fromEntries(Object.entries(siteLocation || {}).map(([k, v]) => ['siteLocation/' + k, v])) };
+        const changes = changedFields(existing, proposed);
+        if (!Object.keys(changes).length) continue;
+        if ('showSize' in changes) changes.showSizeEstimated = false;
+        await dbSaveShowFields(keys.get(id) || id, existing, changes);
         updatedShows.push(cleanedData);
         existingShows.set(id, cleanedData);
       }
 
       if (updatedShows.length > 0) {
-        setShows(Array.from(existingShows.values()));
         toast.success(`Updated ${updatedShows.length} record(s).`);
       } else {
         toast.info('No records were updated.');
@@ -651,200 +516,96 @@ export default function ShowManagement() {
         </Card>
       )}
 
-      <Card>
-        <CardHeader>
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <CardTitle>Show Distribution</CardTitle>
-              <p className="mt-1 text-sm text-gray-500">
-                Click on a region to focus the table below.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                variant={isDistributionMapVisible ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => setIsDistributionMapVisible((prev) => !prev)}
-              >
-                {isDistributionMapVisible ? 'Hide Map' : 'Show Map'}
-              </Button>
-              <Button onClick={handleAddShow} disabled={isCreatingShow}>
-                <Plus className="mr-2 h-4 w-4" /> {isCreatingShow ? 'Creating...' : 'Add Show'}
-              </Button>
-              <Button variant="outline" size="sm" onClick={handleDownloadCsv} disabled={isExporting}>
-                <Download className="mr-2 h-4 w-4" /> Export CSV
-              </Button>
-              <Button variant="outline" size="sm" onClick={handleUploadClick} disabled={isImporting}>
-                <Upload className="mr-2 h-4 w-4" /> Import & Overwrite
-              </Button>
-              {selectedState !== 'All' && (
-                <Button variant="outline" size="sm" onClick={() => setSelectedState('All')}>
-                  Clear selection
-                </Button>
-              )}
-            </div>
+      <section className="overflow-hidden rounded-2xl border border-slate-800 bg-gradient-to-br from-slate-950 via-slate-900 to-teal-900 px-5 py-6 text-white shadow-sm sm:px-8">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-teal-200">
+              <CalendarDays className="h-4 w-4" /> {activeYear} show programme
+            </p>
+            <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Show Management</h2>
           </div>
-          <p className="mt-2 text-xs text-gray-500">
-            After downloading, change only the fields from column 2 onward and leave the ID column untouched. Save the sheet
-            as CSV before uploading—the import will overwrite matching records by ID.
-          </p>
-        </CardHeader>
-        {isDistributionMapVisible && (
-          <CardContent>
-            <AustraliaMap
-              stateStats={stateStats}
-              onStateClick={handleStateSelect}
-              selectedState={selectedState}
-            />
-          </CardContent>
-        )}
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <CardTitle>
-                Shows in {selectedState === 'All' ? 'All Regions' : selectedState}
-              </CardTitle>
-              <p className="mt-1 text-sm text-gray-500">
-                Select a row to view detailed information about each show.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="relative w-64">
-                <Input
-                  value={searchTerm}
-                  onChange={(event) => setSearchTerm(event.target.value)}
-                  placeholder="Search shows..."
-                  className="pr-10"
-                />
-                <Search className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-                {searchSuggestions.length > 0 && (
-                  <div className="absolute z-10 mt-1 w-full rounded-md border bg-white shadow">
-                    {searchSuggestions.map((suggestion) => (
-                      <button
-                        key={suggestion}
-                        type="button"
-                        className="block w-full px-3 py-2 text-left text-sm hover:bg-gray-50"
-                        onClick={() => setSearchTerm(suggestion)}
-                      >
-                        {suggestion}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setSortKey(sortKey === 'name' ? 'startDate' : 'name')}
-                >
-                  {sortKey === 'name' ? 'Sort by Date' : 'Sort by Name'}
-                </Button>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  onClick={() => setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc')}
-                  aria-label="Toggle sort direction"
-                >
-                  {sortDirection === 'asc' ? <SortAsc className="h-4 w-4" /> : <SortDesc className="h-4 w-4" />}
-                </Button>
-              </div>
-            </div>
+          <div className="flex gap-2">
+            <Button onClick={handleAddShow} disabled={isCreatingShow} className="bg-teal-200 text-slate-950 hover:bg-teal-100">
+              <Plus className="mr-1.5 h-4 w-4" />{isCreatingShow ? 'Creating…' : 'Add show'}
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild><Button variant="outline" className="border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white">Tools <ChevronDown className="ml-1.5 h-4 w-4" /></Button></DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => setIsDistributionMapVisible(v => !v)}><MapPin className="mr-2 h-4 w-4" />{isDistributionMapVisible ? 'Hide map' : 'Show map'}</DropdownMenuItem>
+                <DropdownMenuItem disabled={isExporting} onSelect={handleDownloadCsv}><Download className="mr-2 h-4 w-4" />Export CSV</DropdownMenuItem>
+                <DropdownMenuItem disabled={isImporting} onSelect={handleUploadClick}><Upload className="mr-2 h-4 w-4" />Import CSV by ID</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
-        </CardHeader>
-        <CardContent>
-          {sortedShows.length > 0 ? (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Show</TableHead>
-                  <TableHead>Location</TableHead>
-                  <TableHead>Dates</TableHead>
-                  <TableHead>Sales {activeYear === 2027 ? activeYear : 2025}</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="w-24 text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {sortedShows.map((show) => {
-                  const state = normaliseState(show.siteLocation?.state);
-                  const locationParts = [
-                    show.siteLocation?.suburb?.trim(),
-                    state || undefined,
-                  ].filter(Boolean);
-                  const sales = parseMetric(activeYear === 2027 ? show[salesField] : show.sales2025);
-                  const target = parseMetric(activeYear === 2027 ? show[targetField] : show.target2025);
-                  const duration = parseMetric(show.showDuration);
+        </div>
+        <div className="mt-6 grid grid-cols-3 gap-1.5 sm:max-w-2xl sm:gap-3" aria-label="Filter by planning status">
+          {summaries.map(({ label, count }) => (
+            <button key={label} type="button" aria-pressed={focus === label} onClick={() => setFocus(label)}
+              className={'rounded-lg border px-2 py-2.5 text-left transition focus-visible:outline-teal-200 sm:px-4 ' +
+                (focus === label ? 'border-teal-300/70 bg-teal-200/10' : 'border-white/15 hover:bg-white/10')}>
+              <span className="block text-xl font-semibold tabular-nums sm:text-2xl">{count}</span>
+              <span className="block text-xs text-slate-200">{label}</span>
+            </button>
+          ))}
+        </div>
+      </section>
 
-                  const statusVariant =
-                    show.status === 'Finished'
-                      ? 'default'
-                      : show.status === 'In Progress'
-                        ? 'secondary'
-                        : 'outline';
+      {isDistributionMapVisible && <Card><CardHeader><CardTitle>Show distribution</CardTitle></CardHeader>
+        <CardContent><AustraliaMap stateStats={stateStats} onStateClick={setSelectedState} selectedState={selectedState} /></CardContent>
+      </Card>}
 
-                  return (
-                    <TableRow
-                      key={show.id}
-                      className="cursor-pointer transition hover:bg-slate-50"
-                      onClick={() => handleRowClick(show.id)}
-                    >
-                      <TableCell>
-                        <div className="font-medium text-gray-900">{show.name || 'Unnamed Show'}</div>
-                        <div className="text-xs text-gray-500">{show.dealership || 'N/A'}</div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2 text-sm text-gray-600">
-                          <MapPin className="h-4 w-4 text-gray-400" />
-                          <span>{locationParts.length > 0 ? locationParts.join(', ') : 'N/A'}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="text-sm text-gray-900">
-                          {formatDate(show.startDate)} - {formatDate(show.finishDate)}
-                        </div>
-                        <div className="text-xs text-gray-500">
-                          {duration > 0 ? `${duration} days` : 'Duration N/A'}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="text-sm font-medium text-gray-900">
-                          {formatCurrency(sales)}
-                        </div>
-                        <div className="text-xs text-gray-500">
-                          Target: {formatNumber(target)}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={statusVariant}>{show.status || 'Unknown'}</Badge>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            handleDeleteShow(show.id, show.name);
-                          }}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          ) : (
-            <div className="py-12 text-center text-sm text-gray-500">
-              No shows found for {selectedState === 'All' ? 'any region' : selectedState}.
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm" aria-label="Show directory">
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 p-4">
+          <div className="relative min-w-[12rem] flex-1">
+            <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
+            <Input aria-label="Search shows or dealerships" placeholder="Search shows or dealerships" className="pl-9" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
+          </div>
+          <select aria-label="Filter by show size" className="h-10 rounded-md border bg-white px-2 text-sm" value={size} onChange={e => setSize(e.target.value)}>
+            <option value="">All sizes</option>{showSizes.map(s => <option key={s}>{s}</option>)}
+          </select>
+          <select aria-label="Sort shows" className="h-10 rounded-md border bg-white px-2 text-sm" value={sortKey} onChange={e => setSortKey(e.target.value as typeof sortKey)}>
+            <option value="startDate">Sort by date</option><option value="name">Sort by name</option>
+          </select>
+          <Button variant="outline" size="icon" aria-label="Reverse sort order" onClick={() => setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc')}>
+            {sortDirection === 'asc' ? <ArrowDownWideNarrow className="h-4 w-4" /> : <ArrowUpWideNarrow className="h-4 w-4" />}
+          </Button>
+          {selectedState !== 'All' && <Button variant="outline" onClick={() => setSelectedState('All')}>{selectedState} ×</Button>}
+          <span aria-live="polite" className="ml-auto whitespace-nowrap text-xs text-slate-500">{sortedShows.length} shows</span>
+        </div>
+
+        <div aria-hidden="true" className="hidden grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_7.5rem_10.5rem] gap-3 border-b bg-slate-50 px-5 py-3 text-xs font-semibold text-slate-600 xl:grid">
+          <span>Show</span><span>Dealership</span><span>Dates</span><span>Show size</span><span className="text-right">Actions</span>
+        </div>
+        <ul className="divide-y divide-slate-100">
+          {sortedShows.map(show => {
+            const status = timelineStatus(show, today);
+            const dateLabel = dateState(show);
+            const location = [show.siteLocation?.suburb, normaliseState(show.siteLocation?.state)].filter(Boolean).join(', ');
+            return <li key={show.id} className="grid grid-cols-2 items-center gap-x-3 gap-y-2 px-4 py-4 hover:bg-slate-50/70 sm:px-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_7.5rem_10.5rem]">
+              <div className="col-span-2 min-w-0 xl:col-span-1">
+                <Link to={'/show/' + show.id + '?year=' + activeYear} className="font-semibold leading-snug text-slate-900 hover:text-teal-800 hover:underline">{show.name}</Link>
+                <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
+                  {show.eventType && <span>{show.eventType}</span>}{location && <span>{location}</span>}
+                  <span className={status === 'Finished' || status === 'Completed' ? 'font-medium text-emerald-700' : ''}>{status}</span>
+                  {(show[activeYear === 2027 ? salesField : 'sales2025'] > 0 || show[activeYear === 2027 ? targetField : 'target2025'] > 0) && <span>Sales {show[activeYear === 2027 ? salesField : 'sales2025'] || 0} / {show[activeYear === 2027 ? targetField : 'target2025'] || '—'}</span>}
+                </div>
+              </div>
+              <div className={'text-sm ' + (dealerPending(show) ? 'text-amber-800' : 'text-slate-700')}><span className="block text-xs text-slate-500 xl:hidden">Dealership</span>{dealerPending(show) ? 'Dealer TBC' : show.dealership}</div>
+              <div className="text-sm text-slate-800"><span className="block text-xs text-slate-500 xl:hidden">Dates</span>{showDates(show)}
+                {dateLabel !== 'Dates TBC' && <span title={show.dateBasis} className={'block text-xs ' + (datesNeedReview(show) ? 'text-amber-800' : 'text-slate-500')}>{dateLabel}</span>}
+              </div>
+              <ShowSizeTag size={show.showSize} estimated={show.showSizeEstimated} />
+              <div className="flex justify-end gap-1">
+                <Button variant="outline" size="sm" aria-label={'Edit details for ' + show.name} onClick={() => setEditing(show)}><Pencil className="mr-1.5 h-3.5 w-3.5" />Edit details</Button>
+                <Button variant="ghost" size="sm" className="px-1.5 text-slate-400 hover:text-red-700" aria-label={'Delete ' + show.name} onClick={() => handleDeleteShow(show.id, show.name)}><Trash2 className="h-4 w-4" /></Button>
+              </div>
+            </li>;
+          })}
+        </ul>
+        {!sortedShows.length && <p className="px-4 py-12 text-center text-sm text-slate-500">No shows match these filters.</p>}
+      </section>
+      {editing && <ShowPlanningEditor key={editing.id} show={editing} recordKey={keys.get(editing.id) || editing.id}
+        dealers={dealers} onClose={() => setEditing(null)} />}
     </div>
   );
 }

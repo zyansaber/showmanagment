@@ -113,7 +113,7 @@ function Sidebar({ isOpen, setIsOpen }: { isOpen: boolean; setIsOpen: (open: boo
           fixed top-0 left-0 z-50 h-screen bg-gradient-to-b from-slate-900 to-slate-800 text-white
           transition-all duration-300 ease-in-out
           ${isOpen ? 'w-64' : 'w-0 lg:w-20'}
-          ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
+          ${isOpen ? 'translate-x-0' : 'invisible -translate-x-full lg:visible lg:translate-x-0'}
         `}
       >
         <div className="flex flex-col h-full">
@@ -212,7 +212,7 @@ function Sidebar({ isOpen, setIsOpen }: { isOpen: boolean; setIsOpen: (open: boo
 }
 
 function AppLayout() {
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
   const { user, loading } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
@@ -221,7 +221,7 @@ function AppLayout() {
     const params = new URLSearchParams(location.search);
     if (params.get('year') !== String(activeYear)) {
       params.set('year', String(activeYear));
-      navigate({ pathname: location.pathname, search: params.toString(), hash: location.hash }, { replace: true });
+      navigate({ pathname: location.pathname, search: params.toString(), hash: location.hash }, { replace: true, state: location.state });
     }
   }, [location, navigate]);
 
@@ -246,7 +246,7 @@ function AppLayout() {
   }
 
   if (!user && !isLoginPage && !isStandaloneTeamMemberPage && !isStandaloneTicketConfirmPage && !isStandaloneTicketApprovalPage && !isStandaloneShowApplicationConfirmPage && !isStandaloneShowApplicationFinancePage) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to={'/login?year=' + activeYear} state={{ from: location.pathname + location.search + location.hash }} replace />;
   }
 
   if (isLoginPage) {
@@ -296,19 +296,20 @@ function AppLayout() {
               variant="ghost"
               size="icon"
               onClick={() => setSidebarOpen(true)}
+              aria-label="Open navigation"
               className="lg:hidden"
             >
               <Menu className="h-5 w-5" />
             </Button>
             <div className="min-w-0 flex-1 lg:ml-0 ml-4">
-              <h1 className="text-base sm:text-xl font-bold text-gray-900">Caravan Show Management System</h1>
+              <h1 className="text-base sm:text-xl font-bold text-gray-900"><span className="sm:hidden">Show Manager</span><span className="hidden sm:inline">Caravan Show Management System</span></h1>
             </div>
             <ShowYearSwitch />
           </div>
         </header>
 
         {/* Page content */}
-        <main className="p-6">
+        <main className="p-3 sm:p-6">
           <Routes>
             <Route
               path="/"

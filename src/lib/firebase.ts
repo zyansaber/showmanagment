@@ -1,8 +1,9 @@
 import { initializeApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
-import { getDatabase, ref, set, get, update, remove, push, query, orderByChild, equalTo, onValue, off } from "firebase/database";
+import { getDatabase, ref, set, get, update, remove, push, query, orderByChild, equalTo, onValue, runTransaction } from "firebase/database";
 import { getAnalytics } from "firebase/analytics";
 import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from "firebase/storage";
+import { mergeShowFields } from './showPlanning';
 import { activeYear, yearPath } from './showYear';
 
 // Primary Firebase (Show Management)
@@ -54,13 +55,27 @@ export const dbGet2026ShowsForFinanceTemplate = async () => {
   return snapshot.exists() ? snapshot.val() : null;
 };
 
-export const dbSubscribe = (path: string, callback: (value: unknown) => void) => {
-  const reference = dbRef(path);
-  onValue(reference, (snapshot) => callback(snapshot.exists() ? snapshot.val() : null));
-  return () => off(reference);
+export const dbSubscribe = (path: string, callback: (value: unknown) => void, onError?: (error: Error) => void) => {
+  return onValue(dbRef(path), (snapshot) => callback(snapshot.exists() ? snapshot.val() : null), onError);
 };
 
 export const dbUpdate = (path: string, data: Record<string, unknown>) => update(dbRef(path), data);
+
+export async function dbSaveShowFields(key: string, before: Record<string, unknown>, changes: Record<string, unknown>) {
+  let conflict: Error | undefined;
+  const result = await runTransaction(dbRef(`shows/${key}`), (current) => {
+    if (current === null) return null;
+    try {
+      return mergeShowFields(before, current, changes);
+    } catch (err) {
+      conflict = err as Error;
+      return undefined;
+    }
+  }, { applyLocally: false });
+  if (conflict) throw conflict;
+  if (!result.committed || !result.snapshot.exists()) throw new Error('This show is no longer available.');
+  return result.snapshot.val();
+}
 
 export const dbRemove = (path: string) => remove(dbRef(path));
 

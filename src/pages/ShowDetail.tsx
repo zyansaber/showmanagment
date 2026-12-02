@@ -1,3 +1,5 @@
+import ShowSizeTag from '@/components/ShowSizeTag';
+import { canonicalSize, changedFields, dateState, localDay, showDates, showSizes, timelineStatus } from '@/lib/showPlanning';
 import { activeYear, targetField, salesField } from '@/lib/showYear';
 import { importedFinance } from '@/lib/financeSummary';
 import { useState, useEffect, useMemo } from 'react';
@@ -25,7 +27,7 @@ import {
 } from '@/components/ui/command';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Plus, CheckCircle, XCircle, Clock, Edit2, Save, X, Users, Sparkles, Check } from 'lucide-react';
-import { dbGet, dbSet, dbUpdate, dbRemove, schedulingDbGet, uploadStorageFile } from '@/lib/firebase';
+import { dbGet, dbSaveShowFields, dbSet, dbUpdate, dbRemove, schedulingDbGet, uploadStorageFile } from '@/lib/firebase';
 import type {
   Show,
   ShowOrder,
@@ -265,8 +267,8 @@ export default function ShowDetail() {
       ]);
 
       const showEntries = showsData ? Object.entries(showsData as Record<string, Show>) : [];
-      const matchedShowEntry = showEntries.find(([, value]) => value.id === id);
-      const currentShow = matchedShowEntry ? matchedShowEntry[1] : null;
+      const matchedShowEntry = showEntries.find(([key, value]) => (value.id || key) === id);
+      const currentShow = matchedShowEntry ? { ...matchedShowEntry[1], id: matchedShowEntry[1].id || matchedShowEntry[0] } : null;
       setCurrentShowKey(matchedShowEntry ? matchedShowEntry[0] : null);
       setShow(currentShow || null);
       setEditedShow(currentShow || {});
@@ -523,51 +525,32 @@ export default function ShowDetail() {
         return;
       }
 
-      const calculateDuration = (start: string, end: string) => {
-        if (!start || !end) return 0;
-        const startDate = new Date(start);
-        const endDate = new Date(end);
-               const diffTime = Math.abs(endDate.getTime() - startDate.getTime());
-        return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-      };
-
-      const duration = calculateDuration(editedShow.startDate || '', editedShow.finishDate || '');
-
-      const updatedShow: Show = {
-        ...show!,
-        name: editedShow.name || '',
-        siteLocation: editedShow.siteLocation as SiteLocation,
-        dealership: editedShow.dealership || '',
-        startDate: editedShow.startDate || '',
-        finishDate: editedShow.finishDate || '',
-        showDuration: duration,
-        target2024: parseValue(editedShow.target2024),
-        sales2024: parseValue(editedShow.sales2024),
-        target2025: parseValue(editedShow.target2025),
-        sales2025: parseValue(editedShow.sales2025),
-        [targetField]: parseValue(editedShow[targetField]),
-        [salesField]: parseValue(editedShow[salesField]),
-        eventOrganiser: editedShow.eventOrganiser || '',
-        caravansOnDisplay: parseValue(editedShow.caravansOnDisplay),
-        standSize: editedShow.standSize || '',
-        layoutAddress: editedShow.layoutAddress || '',
-        status: editedShow.status || 'Not Started',
-        teamMembers: selectedTeamMembers
-      };
-
       const firebaseKey = currentShowKey || id;
-      if (!firebaseKey) {
-        toast.error('Unable to determine show location in database.');
-        return;
+      if (!firebaseKey || !show) return;
+      const proposed: Record<string, unknown> = {};
+      const textFields = ['name', 'dealership', 'startDate', 'finishDate', 'eventOrganiser',
+        'standSize', 'layoutAddress', 'status', 'showSize'];
+      for (const field of textFields) {
+        if (editedShow[field] !== show[field]) proposed[field] = editedShow[field] ?? '';
       }
-
-      await dbUpdate(`shows/${firebaseKey}`, updatedShow);
-      setShow(updatedShow);
+      if ('showSize' in proposed) proposed.showSizeEstimated = false;
+      for (const field of ['target2024', 'sales2024', 'target2025', 'sales2025', targetField, salesField, 'caravansOnDisplay']) {
+        if (editedShow[field] !== show[field]) proposed[field] = parseValue(editedShow[field]);
+      }
+      for (const [field, value] of Object.entries(editedShow.siteLocation || {})) proposed['siteLocation/' + field] = value;
+      if (JSON.stringify(selectedTeamMembers) !== JSON.stringify(show.teamMembers || [])) proposed.teamMembers = selectedTeamMembers;
+      const changes = changedFields(show, proposed);
+      if (Object.keys(changes).length) {
+        const updated = await dbSaveShowFields(firebaseKey, show, changes);
+        setShow(updated);
+        setEditedShow(updated);
+        setSelectedTeamMembers(updated.teamMembers || []);
+      }
       setIsEditingInfo(false);
       toast.success('Show information updated successfully');
     } catch (error) {
       console.error('Error updating show:', error);
-      toast.error('Failed to update show information');
+      toast.error(error instanceof Error ? error.message : 'Failed to update show information');
     }
   };
 
@@ -1083,12 +1066,15 @@ export default function ShowDetail() {
           </Button>
           <div>
             <h1 className="text-3xl font-bold text-gray-900">{show.name}</h1>
-            <p className="text-sm text-gray-500 mt-1">
-              {show.siteLocation?.suburb || 'N/A'}, {show.siteLocation?.state || 'N/A'}
-            </p>
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-600">
+              <ShowSizeTag size={show.showSize} estimated={show.showSizeEstimated} />
+              <span>{show.dealership || 'Dealer TBC'}</span>
+              <span>{showDates(show)}</span>
+              {dateState(show) !== 'Dates TBC' && <span className="text-xs">{dateState(show)}</span>}
+            </div>
           </div>
         </div>
-        {getStatusBadge(show.status)}
+        {getStatusBadge(timelineStatus(show, localDay()))}
       </div>
 
       {/* Show Info Cards */}
@@ -1210,15 +1196,15 @@ export default function ShowDetail() {
                     </div>
                     <div>
                       <Label className="text-gray-600">Start Date</Label>
-                      <p className="font-medium">{show.startDate}</p>
+                      <p className="font-medium">{show.startDate || 'TBC'}</p>
                     </div>
                     <div>
                       <Label className="text-gray-600">End Date</Label>
-                      <p className="font-medium">{show.finishDate}</p>
+                      <p className="font-medium">{show.finishDate || 'TBC'}</p>
                     </div>
                     <div>
                       <Label className="text-gray-600">Duration</Label>
-                      <p className="font-medium">{show.showDuration} days</p>
+                      <p className="font-medium">{show.showDuration ? show.showDuration + ' days' : 'TBC'}</p>
                     </div>
                   </div>
                   <div className="space-y-4">
@@ -1244,7 +1230,7 @@ export default function ShowDetail() {
                     </div>
                     <div>
                       <Label className="text-gray-600">Status</Label>
-                      <div className="mt-1">{getStatusBadge(show.status)}</div>
+                      <div className="mt-1">{getStatusBadge(timelineStatus(show, localDay()))}</div>
                     </div>
                   </div>
                 </div>
@@ -1377,6 +1363,13 @@ export default function ShowDetail() {
                           value={editedShow.finishDate}
                           onChange={(e) => setEditedShow({ ...editedShow, finishDate: e.target.value })}
                         />
+                      </div>
+                      <div>
+                        <Label htmlFor="detail-show-size">Show size</Label>
+                        <select id="detail-show-size" className="h-10 w-full rounded-md border bg-white px-3 text-sm"
+                          value={canonicalSize(editedShow.showSize)} onChange={e => setEditedShow({ ...editedShow, showSize: e.target.value })}>
+                          <option value="">Size TBC</option>{showSizes.map(size => <option key={size}>{size}</option>)}
+                        </select>
                       </div>
                       <div>
                         <Label>Caravans on Display</Label>
