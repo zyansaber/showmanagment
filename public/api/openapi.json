@@ -1,0 +1,496 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Show Management Customer API",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/customers/lookup": {
+      "post": {
+        "summary": "Look up one customer by email",
+        "operationId": "lookupCustomer",
+        "security": [
+          {
+            "bearerKey": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "maxLength": 254
+                  }
+                },
+                "required": [
+                  "email"
+                ]
+              },
+              "example": {
+                "email": "alex@example.com"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Customer with matching orders",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Customer"
+                },
+                "example": {
+                  "email": "alex@example.com",
+                  "name": "Alex Example",
+                  "phones": [
+                    "0400 000 000"
+                  ],
+                  "orders": [
+                    {
+                      "year": 2027,
+                      "showId": "demo-show-1",
+                      "showName": "Example Melbourne Show",
+                      "orderId": "ORD-DEMO-1",
+                      "orderNumber": "ORD-DEMO-1",
+                      "dealNumber": 1,
+                      "contractNumber": "DEMO-001",
+                      "date": "2027-03-01",
+                      "model": "SRM22.1",
+                      "orderType": "Transfer from Stock",
+                      "status": "Approved",
+                      "handoverDealer": "Geelong",
+                      "customer": {
+                        "email": "alex@example.com",
+                        "name": "Alex Example",
+                        "phone": "0400 000 000",
+                        "mobile": null,
+                        "address": null,
+                        "suburb": null,
+                        "state": null,
+                        "postcode": null,
+                        "country": null
+                      },
+                      "chassisNumber": "DEMO-CHASSIS-01"
+                    },
+                    {
+                      "year": 2026,
+                      "showId": "demo-show-2",
+                      "showName": "Example Geelong Show",
+                      "orderId": "ORD-DEMO-2",
+                      "orderNumber": "ORD-DEMO-2",
+                      "dealNumber": 2,
+                      "contractNumber": "DEMO-002",
+                      "date": "2026-03-01",
+                      "model": "SRM22.1",
+                      "orderType": "New Order",
+                      "status": "Approved",
+                      "handoverDealer": "Geelong",
+                      "customer": {
+                        "email": "alex@example.com",
+                        "name": "Alex Example",
+                        "phone": "0400 000 000",
+                        "mobile": null,
+                        "address": null,
+                        "suburb": null,
+                        "state": null,
+                        "postcode": null,
+                        "country": null
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid email or JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No customer matches this email",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not supported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 2048 bytes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Show data unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "API access is not configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerKey": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "Customer": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phones": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShowOrder"
+            }
+          }
+        },
+        "required": [
+          "email",
+          "name",
+          "phones",
+          "orders"
+        ]
+      },
+      "ShowOrder": {
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "integer"
+          },
+          "showId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "showName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "orderId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "orderNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dealNumber": {
+            "type": [
+              "integer",
+              "string",
+              "null"
+            ]
+          },
+          "contractNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "orderType": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "handoverDealer": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "customer": {
+            "$ref": "#/components/schemas/OrderContact"
+          },
+          "chassisNumber": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Present only on Transfer from Stock. Null when a historical transfer has no recorded chassis."
+          }
+        },
+        "required": [
+          "year",
+          "showId",
+          "showName",
+          "orderId",
+          "orderNumber",
+          "dealNumber",
+          "contractNumber",
+          "date",
+          "model",
+          "orderType",
+          "status",
+          "handoverDealer",
+          "customer"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "orderType": {
+                  "type": "string",
+                  "pattern": "^[Tt][Rr][Aa][Nn][Ss][Ff][Ee][Rr] [Ff][Rr][Oo][Mm] [Ss][Tt][Oo][Cc][Kk]$"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "chassisNumber"
+              ]
+            },
+            "else": {
+              "not": {
+                "required": [
+                  "chassisNumber"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "OrderContact": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mobile": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "suburb": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "postcode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "country": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "email",
+          "name",
+          "phone",
+          "mobile",
+          "address",
+          "suburb",
+          "state",
+          "postcode",
+          "country"
+        ]
+      }
+    }
+  }
+}

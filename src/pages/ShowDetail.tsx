@@ -1,3 +1,4 @@
+import CustomerContactFields, { contactForOrder } from '@/components/CustomerContactFields';
 import ShowSizeTag from '@/components/ShowSizeTag';
 import { canonicalSize, changedFields, dateState, localDay, showDates, showSizes, timelineStatus } from '@/lib/showPlanning';
 import { activeYear, targetField, salesField } from '@/lib/showYear';
@@ -608,6 +609,10 @@ export default function ShowDetail() {
         toast.error('Approved orders cannot be edited.');
         return;
       }
+      if (newOrder.orderType === 'Transfer from Stock' && !newOrder.chassisNumber?.trim()) {
+        toast.error('Enter the chassis number for the stock transfer.');
+        return;
+      }
       const contractValue = parseValue(newOrder.contractValue);
       if (
         !newOrder.salesperson ||
@@ -630,10 +635,18 @@ export default function ShowDetail() {
 
       setIsSavingOrder(true);
       const orderId = editingOrder?.id || `ORD-${Date.now()}`;
+      let contact;
+      try {
+        contact = await contactForOrder(orderId, newOrder, editingOrder?.sealedCustomerContact);
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : 'Could not save customer contact.');
+        return;
+      }
       const uploadedAttachments = await uploadAttachments(orderId, attachmentFiles);
       const mergedAttachments = [...existingAttachments, ...uploadedAttachments];
 
       const order: ShowOrder = {
+        ...contact,
         id: orderId,
         showId: id || '',
         chassisNumber: newOrder.chassisNumber || '',
@@ -2230,6 +2243,8 @@ export default function ShowDetail() {
                             }
                           />
                         </div>
+                        <CustomerContactFields draft={newOrder} saved={Boolean(editingOrder?.sealedCustomerContact || editingOrder?.customerEmail)}
+                          onChange={change => setNewOrder(current => ({ ...current, ...change }))} />
                         <div>
                           <Label>Order Type</Label>
                           <Select
@@ -2247,6 +2262,13 @@ export default function ShowDetail() {
                             </SelectContent>
                           </Select>
                         </div>
+                        {newOrder.orderType === 'Transfer from Stock' && (
+                          <div className="space-y-2">
+                            <Label htmlFor="show-order-chassis">Chassis number *</Label>
+                            <Input id="show-order-chassis" value={newOrder.chassisNumber || ''}
+                              onChange={event => setNewOrder({ ...newOrder, chassisNumber: event.target.value })} />
+                          </div>
+                        )}
                         <div>
                           <Label>Salesperson *</Label>
                           <Popover
