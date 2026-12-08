@@ -612,6 +612,11 @@ export default function ShowDetail() {
         toast.error('Enter the chassis number for the stock transfer.');
         return;
       }
+      const customerEmail = (newOrder.customerEmail || '').trim().toLowerCase();
+      if ((!editingOrder || customerEmail) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)) {
+        toast.error('Enter a valid customer email address.');
+        return;
+      }
       const contractValue = parseValue(newOrder.contractValue);
       if (
         !newOrder.salesperson ||
@@ -642,6 +647,7 @@ export default function ShowDetail() {
         showId: id || '',
         chassisNumber: newOrder.chassisNumber || '',
         customerName: newOrder.customerName?.trim() || '',
+        customerEmail,
         model: selectedModel || '',
         orderType: newOrder.orderType as 'New Order' | 'Transfer from Stock',
         salesperson: newOrder.salesperson || '',
@@ -693,6 +699,7 @@ export default function ShowDetail() {
     setNewOrder({
       chassisNumber: order.chassisNumber || '',
       customerName: order.customerName || '',
+      customerEmail: order.customerEmail || '',
       model: order.model || '',
       orderType: order.orderType || 'New Order',
       salesperson: order.salesperson || '',
@@ -2233,6 +2240,12 @@ export default function ShowDetail() {
                               setNewOrder({ ...newOrder, customerName: event.target.value })
                             }
                           />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="customer-order-email">Email address{editingOrder ? '' : ' *'}</Label>
+                          <Input id="customer-order-email" type="email" autoComplete="email" required={!editingOrder}
+                            value={newOrder.customerEmail || ''}
+                            onChange={(event) => setNewOrder({ ...newOrder, customerEmail: event.target.value })} />
                         </div>
                         <div>
                           <Label>Order Type</Label>

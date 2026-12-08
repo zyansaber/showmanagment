@@ -43,9 +43,6 @@ export function customerExport(datasets) {
     for (const [key, order] of Object.entries(showOrders ?? {})) {
       if (!order) continue;
       const customer = contact(order);
-      if (order.sealedCustomerContact) {
-        throw new Error('This selection contains encrypted contacts. Use the authenticated server export for these records.');
-      }
       const type = text(order.orderType);
       const record = {
         year, showId: text(order.showId), showName: text(names.get(String(order.showId)), order.showName),
@@ -54,6 +51,7 @@ export function customerExport(datasets) {
         dealNumber: order.dealNumber ?? null, contractNumber: text(order.contractNumber),
         date: text(order.date), model: text(order.model), orderType: type, status: text(order.status),
         handoverDealer: text(order.handoverDealer), customer,
+        ...(order.sealedCustomerContact ? { hasEncryptedContact: true } : {}),
         ...(type?.toLowerCase() === 'transfer from stock' ? { chassisNumber: text(order.chassisNumber) } : {}),
       };
       if (!customer.email) {
@@ -70,28 +68,4 @@ export function customerExport(datasets) {
     return [email, { email, name: orders.find(o => o.customer.name)?.customer.name ?? null, phones, orders }];
   }));
   return { customers, ordersWithoutEmail: ordersWithoutEmail.sort(newestFirst) };
-}
-
-
-export function downloadJson(data, filename) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-export function combineSeasonExports(exports) {
-  const seasons = new Map();
-  for (const data of exports) {
-    if (!data.customers || !Array.isArray(data.ordersWithoutEmail)) throw new Error('Choose customer JSON exports from this site.');
-    const records = [...Object.values(data.customers).flatMap(profile => profile.orders), ...data.ordersWithoutEmail];
-    for (const record of records) {
-      if (![2026, 2027].includes(record.year) || !record.orderId || !record.customer) throw new Error('Invalid order in the selected file.');
-      if (!seasons.has(record.year)) seasons.set(record.year, new Map());
-      seasons.get(record.year).set(record.orderId, record);
-    }
-  }
-  return customerExport([...seasons].map(([year, orders]) => ({year, showOrders: Object.fromEntries(orders)})));
 }
