@@ -1,4 +1,3 @@
-import CustomerContactFields, { contactForOrder } from '@/components/CustomerContactFields';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -1123,13 +1122,6 @@ export default function OrdersAndSales() {
     try {
       setIsSavingOrder(true);
       const orderId = editingOrder?.id || `ORD-${Date.now()}`;
-      let contact;
-      try {
-        contact = await contactForOrder(orderId, newOrder, editingOrder?.sealedCustomerContact);
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : 'Could not save customer contact.');
-        return;
-      }
       const uploadedAttachments = await uploadAttachments(orderId, attachmentFiles);
       const mergedAttachments = [...existingAttachments, ...uploadedAttachments];
 
@@ -1142,7 +1134,6 @@ export default function OrdersAndSales() {
 
       const dealNumber = enteredDealNumber ? parsedDealNumber : editingOrder?.dealNumber ?? getNextDealNumber(newOrder.showId);
       const order: ShowOrderWithContract = {
-        ...contact,
         id: orderId,
         showId: newOrder.showId,
         chassisNumber: newOrder.chassisNumber || '',
@@ -1853,8 +1844,6 @@ export default function OrdersAndSales() {
                           />
                         </div>
 
-                        <CustomerContactFields draft={newOrder} saved={Boolean(editingOrder?.sealedCustomerContact || editingOrder?.customerEmail)}
-                          onChange={change => setNewOrder(current => ({ ...current, ...change }))} />
                         <div className="space-y-2">
                           <Label>Order Type</Label>
                           <Select

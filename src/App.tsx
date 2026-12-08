@@ -22,7 +22,6 @@ import {
   Mail,
   FilePlus2,
 } from 'lucide-react';
-import CustomerApi from './pages/CustomerApi';
 import Dashboard from './pages/Dashboard';
 import ShowCalendar from './pages/ShowCalendar';
 import ShowDetail from './pages/ShowDetail';
@@ -352,7 +351,6 @@ function AppLayout() {
                 </ProtectedRoute>
               }
             />
-            <Route path="/api" element={<CustomerApi />} />
             <Route
               path="/orders"
               element={

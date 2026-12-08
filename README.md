@@ -82,23 +82,3 @@ pnpm run build
 With Node 22.18+ (native TypeScript stripping) or Node 24, run `pnpm test:finance-year` for workbook round-trip, validation, matching and year-isolation tests. Run `pnpm build` for production compilation.
 
 For the optional browser test, start the dev server on port 5173, install Playwright in your test environment (or set `PLAYWRIGHT_MODULE` to its absolute module path), then run `node tests/year-flow.browser.mjs`. It uses installed Edge by default; set `BROWSER_CHANNEL=chrome` for Chrome. Screenshots and test exports are saved in the ignored `.test-output` directory.
-
-## Customer API
-
-The documentation is at `/api`; its OpenAPI 3.1 contract is at
-`/api/openapi.json`. The production Node service serves both the Vite build and
-the API. Build with `pnpm build` and run `pnpm start`. A static deployment
-can serve the documentation separately, with reverse-proxy rewrites for
-`/api/customers/all` and `/api/order-contact/seal` to the Node service.
-
-Set these values only on the Node service:
-
-- `SHOW_CUSTOMER_EXPORT_API_KEY` — a random bearer secret with at least 32 characters for integration clients.
-- `SHOW_CONTACT_ENCRYPTION_KEY` — a stable 32-byte secret encoded as 64 hexadecimal characters. Back it up with the order data. Existing encrypted contacts require this same key.
-- `GOOGLE_APPLICATION_CREDENTIALS` — path to the mounted Google service-account credentials with read access to Show Management Realtime Database. Application Default Credentials also work.
-
-Orders are grouped on read across both supported seasons. Contact capture in
-Orders & Sales and Show Detail stores the new email and phone encrypted with
-the order. Leaving the two fields blank preserves existing contact information.
-Orders without a customer email appear individually in `ordersWithoutEmail`. No names or
-staff addresses are used to infer missing emails.
