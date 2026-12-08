@@ -16,6 +16,8 @@ import { dbGet, dbSet, dbUpdate, schedulingDbGet, uploadStorageFile } from '@/li
 import type { ScheduleOrder, Show, ShowOrder, TeamMember } from '@/types';
 import { toast } from 'sonner';
 import { ArrowUpRight, CalendarDays, Check, Download, FileSpreadsheet, Loader2, Plus, Search, Sparkles, X } from 'lucide-react';
+import { activeYear } from '@/lib/showYear';
+import { combineSeasonExports, customerExport, downloadJson } from '@/lib/customerDownload';
 import { cn } from '@/lib/utils';
 
 const CONFIRMATION_STATUS_ID = 'confirmation';
@@ -342,8 +344,9 @@ export default function OrdersAndSales() {
         ]);
 
         const ordersList: ShowOrderWithContract[] = ordersData
-          ? Object.values(ordersData).map((order) => ({
+          ? Object.entries(ordersData).map(([key, order]: [string, any]) => ({
               ...order,
+              id: order.id || order.orderId || key,
               contractValue: parseContractValue((order as Record<string, unknown>).contractValue),
             }))
           : [];
@@ -1592,6 +1595,31 @@ export default function OrdersAndSales() {
                     className="h-10 border-blue-200 bg-blue-50/60 pl-9 text-slate-900 placeholder:text-slate-500 focus-visible:ring-2 focus-visible:ring-blue-400"
                   />
                 </div>
+                <Button type="button" variant="outline" disabled={loading || !!error || !decoratedOrders.length}
+                  onClick={() => {
+                    try {
+                      const data = customerExport([{ year: activeYear, shows, showOrders: decoratedOrders }]);
+                      downloadJson(data, `Show_Customers_${activeYear}.json`);
+                    } catch (err) {
+                      toast.error(err instanceof Error ? err.message : 'Customer export failed.');
+                    }
+                  }}>
+                  Download customer JSON
+                </Button>
+                <label className="cursor-pointer rounded-md border px-3 py-2 text-sm font-medium focus-within:ring-2">
+                  Merge season JSON files
+                  <input type="file" className="sr-only" accept=".json" multiple onChange={async event => {
+                    const files = Array.from(event.target.files || []);
+                    event.target.value = '';
+                    if (!files.length) return;
+                    try {
+                      const exports = await Promise.all(files.map(async file => JSON.parse(await file.text())));
+                      downloadJson(combineSeasonExports(exports), 'Show_Customers_Combined.json');
+                    } catch (err) {
+                      toast.error(err instanceof Error ? err.message : 'Could not merge files.');
+                    }
+                  }} />
+                </label>
                 <Button type="button" variant="outline" onClick={handleExportOrdersExcel}>
                   <Download className="mr-2 h-4 w-4" />
                   Export Excel
