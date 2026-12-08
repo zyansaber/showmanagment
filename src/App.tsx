@@ -29,7 +29,6 @@ import ShowManagement from './pages/ShowManagement';
 import TeamManagement from './pages/TeamManagement';
 import PowerBI from './pages/PowerBI';
 import ProcessTemplates from './pages/ProcessTemplates';
-import CustomerApi from './pages/CustomerApi';
 import OrdersAndSales from './pages/OrdersAndSales';
 import ShowBudgetExpense from './pages/ShowBudgetExpense';
 import AIHelpAssistant from './components/AIHelpAssistant';
@@ -352,7 +351,6 @@ function AppLayout() {
                 </ProtectedRoute>
               }
             />
-            <Route path="/api" element={<ProtectedRoute><CustomerApi /></ProtectedRoute>} />
             <Route
               path="/orders"
               element={
