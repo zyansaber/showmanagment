@@ -1,0 +1,3 @@
+The static Render site can expose GET /api/customers/all with a Rewrite to https://asia-southeast1-snowyrivercaravanshow.cloudfunctions.net/exportShowCustomers above its SPA wildcard. Forward the query string and Authorization header. The direct function URL also supports the Python exporter.
+
+Install dependencies in functions, configure SHOW_CUSTOMER_EXPORT_API_KEY and the original SHOW_CONTACT_ENCRYPTION_KEY in Secret Manager, then deploy with firebase deploy --only functions:show-customers --project snowyrivercaravanshow. Grant the runtime identity read access to the show RTDB. Never publish exported contacts as static files.
