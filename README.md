@@ -89,16 +89,16 @@ The documentation is at `/api`; its OpenAPI 3.1 contract is at
 `/api/openapi.json`. The production Node service serves both the Vite build and
 the API. Build with `pnpm build` and run `pnpm start`. A static deployment
 can serve the documentation separately, with reverse-proxy rewrites for
-`/api/customers/lookup` and `/api/order-contact/seal` to the Node service.
+`/api/customers/all` and `/api/order-contact/seal` to the Node service.
 
 Set these values only on the Node service:
 
-- `SHOW_CUSTOMER_API_KEY` — a random bearer secret with at least 32 characters for integration clients.
+- `SHOW_CUSTOMER_EXPORT_API_KEY` — a random bearer secret with at least 32 characters for integration clients.
 - `SHOW_CONTACT_ENCRYPTION_KEY` — a stable 32-byte secret encoded as 64 hexadecimal characters. Back it up with the order data. Existing encrypted contacts require this same key.
 - `GOOGLE_APPLICATION_CREDENTIALS` — path to the mounted Google service-account credentials with read access to Show Management Realtime Database. Application Default Credentials also work.
 
 Orders are grouped on read across both supported seasons. Contact capture in
 Orders & Sales and Show Detail stores the new email and phone encrypted with
 the order. Leaving the two fields blank preserves existing contact information.
-Earlier orders become searchable once a customer email is present. No names or
+Orders without a customer email appear individually in `ordersWithoutEmail`. No names or
 staff addresses are used to infer missing emails.
