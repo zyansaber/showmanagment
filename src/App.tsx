@@ -72,7 +72,6 @@ function Sidebar({ isOpen, setIsOpen }: { isOpen: boolean; setIsOpen: (open: boo
         { icon: Calendar, label: 'Show Calendar', path: '/calendar' },
         { icon: Briefcase, label: 'Show Management', path: '/shows' },
         { icon: FileSpreadsheet, label: 'Orders & Sales', path: '/orders' },
-        { icon: ClipboardList, label: 'Customer API', path: '/api' },
         { icon: Users, label: 'Show Team', path: '/show-team' },
         { icon: FileSpreadsheet, label: 'Ticket & Booking', path: '/ticket_and_booking' },
         { icon: Mail, label: 'Messages', path: '/messages' },
