@@ -1,6 +1,6 @@
 import { defineConfig, type Plugin, type Connect } from 'vite';
 import { sealOrderContact } from './server/order-contact.mjs';
-import { customerLookup } from './server/customer-api.mjs';
+import { allCustomers } from './server/customer-api.mjs';
 import react from '@vitejs/plugin-react-swc';
 import path from 'path';
 
@@ -11,8 +11,8 @@ function customerApi(): Plugin {
       void sealOrderContact(req, res);
       return;
     }
-    if (path === '/api/customers/lookup') {
-      void customerLookup(req, res);
+    if (path === '/api/customers/all') {
+      void allCustomers(req, res);
       return;
     }
     next();

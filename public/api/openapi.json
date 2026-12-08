@@ -2,88 +2,114 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Show Management Customer API",
-    "version": "1.0.0"
+    "version": "2.0.0"
   },
   "paths": {
-    "/api/customers/lookup": {
-      "post": {
-        "summary": "Look up one customer by email",
-        "operationId": "lookupCustomer",
+    "/api/customers/all": {
+      "get": {
+        "summary": "Export all customers and their show orders",
+        "operationId": "exportCustomers",
         "security": [
           {
             "bearerKey": []
           }
         ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "email": {
-                    "type": "string",
-                    "format": "email",
-                    "maxLength": 254
-                  }
-                },
-                "required": [
-                  "email"
-                ]
-              },
-              "example": {
-                "email": "alex@example.com"
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
-            "description": "Customer with matching orders",
+            "description": "All customers keyed by normalized email, plus orders without an email",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Customer"
+                  "type": "object",
+                  "required": [
+                    "customers",
+                    "ordersWithoutEmail"
+                  ],
+                  "properties": {
+                    "customers": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "$ref": "#/components/schemas/Customer"
+                      }
+                    },
+                    "ordersWithoutEmail": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ShowOrder"
+                      }
+                    }
+                  }
                 },
                 "example": {
-                  "email": "alex@example.com",
-                  "name": "Alex Example",
-                  "phones": [
-                    "0400 000 000"
-                  ],
-                  "orders": [
-                    {
-                      "year": 2027,
-                      "showId": "demo-show-1",
-                      "showName": "Example Melbourne Show",
-                      "orderId": "ORD-DEMO-1",
-                      "orderNumber": "ORD-DEMO-1",
-                      "dealNumber": 1,
-                      "contractNumber": "DEMO-001",
-                      "date": "2027-03-01",
-                      "model": "SRM22.1",
-                      "orderType": "Transfer from Stock",
-                      "status": "Approved",
-                      "handoverDealer": "Geelong",
-                      "customer": {
-                        "email": "alex@example.com",
-                        "name": "Alex Example",
-                        "phone": "0400 000 000",
-                        "mobile": null,
-                        "address": null,
-                        "suburb": null,
-                        "state": null,
-                        "postcode": null,
-                        "country": null
-                      },
-                      "chassisNumber": "DEMO-CHASSIS-01"
-                    },
+                  "customers": {
+                    "alex@example.com": {
+                      "email": "alex@example.com",
+                      "name": "Alex Example",
+                      "phones": [
+                        "0400 000 000"
+                      ],
+                      "orders": [
+                        {
+                          "year": 2027,
+                          "showId": "demo-show-1",
+                          "showName": "Example Melbourne Show",
+                          "orderId": "ORD-DEMO-1",
+                          "orderNumber": "ORD-DEMO-1",
+                          "dealNumber": 1,
+                          "contractNumber": "DEMO-001",
+                          "date": "2027-03-01",
+                          "model": "SRM22.1",
+                          "orderType": "Transfer from Stock",
+                          "status": "Approved",
+                          "handoverDealer": "Geelong",
+                          "customer": {
+                            "email": "alex@example.com",
+                            "name": "Alex Example",
+                            "phone": "0400 000 000",
+                            "mobile": null,
+                            "address": null,
+                            "suburb": null,
+                            "state": null,
+                            "postcode": null,
+                            "country": null
+                          },
+                          "chassisNumber": "DEMO-CHASSIS-01"
+                        },
+                        {
+                          "year": 2026,
+                          "showId": "demo-show-2",
+                          "showName": "Example Geelong Show",
+                          "orderId": "ORD-DEMO-2",
+                          "orderNumber": "ORD-DEMO-2",
+                          "dealNumber": 2,
+                          "contractNumber": "DEMO-002",
+                          "date": "2026-03-01",
+                          "model": "SRM22.1",
+                          "orderType": "New Order",
+                          "status": "Approved",
+                          "handoverDealer": "Geelong",
+                          "customer": {
+                            "email": "alex@example.com",
+                            "name": "Alex Example",
+                            "phone": "0400 000 000",
+                            "mobile": null,
+                            "address": null,
+                            "suburb": null,
+                            "state": null,
+                            "postcode": null,
+                            "country": null
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "ordersWithoutEmail": [
                     {
                       "year": 2026,
                       "showId": "demo-show-2",
                       "showName": "Example Geelong Show",
-                      "orderId": "ORD-DEMO-2",
-                      "orderNumber": "ORD-DEMO-2",
+                      "orderId": "ORD-DEMO-3",
+                      "orderNumber": "ORD-DEMO-3",
                       "dealNumber": 2,
                       "contractNumber": "DEMO-002",
                       "date": "2026-03-01",
@@ -92,9 +118,9 @@
                       "status": "Approved",
                       "handoverDealer": "Geelong",
                       "customer": {
-                        "email": "alex@example.com",
-                        "name": "Alex Example",
-                        "phone": "0400 000 000",
+                        "email": "",
+                        "name": "Sam Example",
+                        "phone": null,
                         "mobile": null,
                         "address": null,
                         "suburb": null,
@@ -109,7 +135,7 @@
             }
           },
           "400": {
-            "description": "Invalid email or JSON",
+            "description": "Invalid year filter",
             "content": {
               "application/json": {
                 "schema": {
@@ -144,62 +170,8 @@
               }
             }
           },
-          "404": {
-            "description": "No customer matches this email",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
           "405": {
             "description": "Method not supported",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "Request body exceeds 2048 bytes",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Expected application/json",
             "content": {
               "application/json": {
                 "schema": {
@@ -235,7 +207,7 @@
             }
           },
           "503": {
-            "description": "API access is not configured",
+            "description": "Export access is not configured",
             "content": {
               "application/json": {
                 "schema": {
@@ -252,7 +224,22 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "description": "Omit to include both seasons.",
+            "schema": {
+              "type": "integer",
+              "enum": [
+                2026,
+                2027
+              ]
+            }
+          }
+        ]
       }
     }
   },

@@ -32,8 +32,13 @@ function contact(order) {
   };
 }
 
-export function customerProfile(email, datasets) {
-  const orders = [];
+function newestFirst(a, b) {
+  return b.year - a.year || (b.date ?? '').localeCompare(a.date ?? '') || a.orderId.localeCompare(b.orderId);
+}
+
+export function customerExport(datasets) {
+  const groups = new Map();
+  const ordersWithoutEmail = [];
   for (const { year, shows, showOrders } of datasets) {
     const names = new Map();
     for (const [key, show] of Object.entries(shows ?? {})) {
@@ -46,12 +51,11 @@ export function customerProfile(email, datasets) {
       const customer = contact(order);
       if (order.sealedCustomerContact) {
         const saved = openContact(order.sealedCustomerContact, year, text(order.id, order.orderId, key));
-        customer.email = saved.email;
+        customer.email = emailKey(saved.email);
         customer.phone = saved.phone || null;
       }
-      if (customer.email !== email) continue;
       const type = text(order.orderType);
-      orders.push({
+      const record = {
         year, showId: text(order.showId), showName: text(names.get(String(order.showId)), order.showName),
         orderId: text(order.id, order.orderId, key),
         orderNumber: text(order.orderNumber, order.id, order.orderId, key),
@@ -59,13 +63,21 @@ export function customerProfile(email, datasets) {
         date: text(order.date), model: text(order.model), orderType: type, status: text(order.status),
         handoverDealer: text(order.handoverDealer), customer,
         ...(type?.toLowerCase() === 'transfer from stock' ? { chassisNumber: text(order.chassisNumber) } : {}),
-      });
+      };
+      if (!customer.email) {
+        ordersWithoutEmail.push(record);
+        continue;
+      }
+      if (!groups.has(customer.email)) groups.set(customer.email, []);
+      groups.get(customer.email).push(record);
     }
   }
-  if (!orders.length) return null;
-  orders.sort((a, b) => b.year - a.year || (b.date ?? '').localeCompare(a.date ?? '') || a.orderId.localeCompare(b.orderId));
-  const phones = [...new Set(orders.flatMap(o => [o.customer.phone, o.customer.mobile]).filter(Boolean))];
-  return { email, name: orders.find(o => o.customer.name)?.customer.name ?? null, phones, orders };
+  const customers = Object.fromEntries(Array.from(groups.keys()).sort().map(email => {
+    const orders = groups.get(email).sort(newestFirst);
+    const phones = [...new Set(orders.flatMap(o => [o.customer.phone, o.customer.mobile]).filter(Boolean))];
+    return [email, { email, name: orders.find(o => o.customer.name)?.customer.name ?? null, phones, orders }];
+  }));
+  return { customers, ordersWithoutEmail: ordersWithoutEmail.sort(newestFirst) };
 }
 
 const auth = new GoogleAuth({ scopes: [
@@ -85,46 +97,34 @@ async function readYear(year) {
   return { year, shows, showOrders };
 }
 
-export function lookupHandler({ read = readYear, apiKey = () => process.env.SHOW_CUSTOMER_API_KEY } = {}) {
+export function exportHandler({ read = readYear, apiKey = () => process.env.SHOW_CUSTOMER_EXPORT_API_KEY } = {}) {
   return async (req, res) => {
     const send = (status, data) => {
       res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
       res.end(JSON.stringify(data));
     };
-    if (req.method !== 'POST') {
-      res.setHeader('Allow', 'POST');
-      return send(405, { error: 'Use POST.' });
+    if (req.method !== 'GET') {
+      res.setHeader('Allow', 'GET');
+      return send(405, { error: 'Use GET.' });
     }
     const key = apiKey();
-    if (!key || key.length < 32) return send(503, { error: 'Customer lookup is not configured.' });
+    if (!key || key.length < 32) return send(503, { error: 'Customer export is not configured.' });
     const hash = s => createHash('sha256').update(s).digest();
     if (!timingSafeEqual(hash(req.headers.authorization ?? ''), hash('Bearer ' + key))) {
       res.setHeader('WWW-Authenticate', 'Bearer');
       return send(401, { error: 'Valid API credentials required.' });
     }
-    if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json') return send(415, { error: 'Use application/json.' });
-    let payload;
-    try {
-      let length = 0;
-      const chunks = [];
-      for await (const chunk of req) {
-        length += chunk.length;
-        if (length > 2048) return send(413, { error: 'Request too large.' });
-        chunks.push(chunk);
-      }
-      payload = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-    } catch {
-      return send(400, { error: 'Invalid JSON.' });
+    const requested = new URLSearchParams((req.url ?? '').split('?')[1]).getAll('year');
+    if (requested.length > 1 || (requested.length && !['2026', '2027'].includes(requested[0]))) {
+      return send(400, { error: 'Use year=2026 or year=2027, or omit year for both seasons.' });
     }
-    const email = emailKey(payload?.email);
-    if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return send(400, { error: 'A valid customer email is required.' });
+    const years = requested.length ? [Number(requested[0])] : [2026, 2027];
     try {
-      const customer = customerProfile(email, await Promise.all([read(2026), read(2027)]));
-      return customer ? send(200, customer) : send(404, { error: 'No matching customer.' });
+      return send(200, customerExport(await Promise.all(years.map(year => read(year)))));
     } catch {
       return send(502, { error: 'Show records are temporarily unavailable.' });
     }
   };
 }
 
-export const customerLookup = lookupHandler();
+export const allCustomers = exportHandler();

@@ -24,7 +24,7 @@ export function openContact(sealed, year, orderId) {
   return JSON.parse(Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8'));
 }
 
-// The order form can encrypt a new contact. Only the credentialled lookup can read it.
+// The order form can encrypt a new contact. Only the authenticated export can read it.
 export async function sealOrderContact(req, res) {
   const send = (status, body) => {
     res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
