@@ -1,0 +1,14 @@
+{
+  "functions": [
+    {
+      "source": "server",
+      "codebase": "show-customers",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "*.log",
+        ".env*"
+      ]
+    }
+  ]
+}
