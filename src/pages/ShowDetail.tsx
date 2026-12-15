@@ -1658,12 +1658,12 @@ export default function ShowDetail() {
                             ) : (
                               selectedTemplateId && (
                                 <p className="text-sm text-gray-500">
-                                  This template has no tasks yet. Edit it from the Process Templates page.
+                                  This template has no tasks yet.{activeYear === 2026 && ' Edit it from the Process Templates page.'}
                                 </p>
                               )
                             )}
                           </div>
-                        ) : (
+                        ) : activeYear === 2026 ? (
                           <div className="space-y-3">
                             <p className="text-sm text-gray-500">
                               No process templates found. Create one from the Process Templates page to get started.
@@ -1672,6 +1672,8 @@ export default function ShowDetail() {
                               Manage Templates
                             </Button>
                           </div>
+                        ) : (
+                          <p className="text-sm text-gray-500">No process templates found.</p>
                         )}
 
                         <div className="flex justify-end gap-2">

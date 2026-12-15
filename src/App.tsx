@@ -31,7 +31,6 @@ import PowerBI from './pages/PowerBI';
 import ProcessTemplates from './pages/ProcessTemplates';
 import OrdersAndSales from './pages/OrdersAndSales';
 import ShowBudgetExpense from './pages/ShowBudgetExpense';
-import AIHelpAssistant from './components/AIHelpAssistant';
 import Finance from './pages/Finance';
 import FinanceDetail from './pages/FinanceDetail';
 import Login from './pages/Login';
@@ -73,7 +72,7 @@ function Sidebar({ isOpen, setIsOpen }: { isOpen: boolean; setIsOpen: (open: boo
         { icon: FileSpreadsheet, label: 'Orders & Sales', path: '/orders' },
         { icon: Users, label: 'Show Team', path: '/show-team' },
         { icon: FileSpreadsheet, label: 'Ticket & Booking', path: '/ticket_and_booking' },
-        { icon: Mail, label: 'Messages', path: '/messages' },
+        ...(activeYear === 2026 ? [{ icon: Mail, label: 'Messages', path: '/messages' }] : []),
         { icon: Mail, label: 'EmailJS', path: '/emailjs', adminOnly: true },
       ],
     },
@@ -89,9 +88,9 @@ function Sidebar({ isOpen, setIsOpen }: { isOpen: boolean; setIsOpen: (open: boo
     {
       title: 'Admin',
       items: [
-        { icon: ClipboardList, label: 'Process Templates', path: '/process-templates' },
+        ...(activeYear === 2026 ? [{ icon: ClipboardList, label: 'Process Templates', path: '/process-templates' }] : []),
         { icon: Users, label: 'Team Management', path: '/team' },
-        { icon: Users, label: 'Admin Settings', path: '/admin', adminOnly: true },
+        ...(activeYear === 2026 ? [{ icon: Users, label: 'Admin Settings', path: '/admin', adminOnly: true }] : []),
       ],
     },
   ];
@@ -361,11 +360,11 @@ function AppLayout() {
             />
             <Route
               path="/process-templates"
-              element={
+              element={activeYear === 2026 ? (
                 <ProtectedRoute>
                   <ProcessTemplates />
                 </ProtectedRoute>
-              }
+              ) : <Navigate to={'/?year=' + activeYear} replace />}
             />
             <Route
               path="/team"
@@ -441,11 +440,11 @@ function AppLayout() {
             />
             <Route
               path="/messages"
-              element={
+              element={activeYear === 2026 ? (
                 <ProtectedRoute>
                   <MessageCenter />
                 </ProtectedRoute>
-              }
+              ) : <Navigate to={'/?year=' + activeYear} replace />}
             />
             <Route
               path="/ticket_and_booking"
@@ -473,7 +472,6 @@ function AppLayout() {
             />
           </Routes>
         </main>
-        <AIHelpAssistant />
       </div>
     </div>
   );
