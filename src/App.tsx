@@ -13,7 +13,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Briefcase,
-  ClipboardList,
   FileSpreadsheet,
   Wallet,
   Banknote,
@@ -28,7 +27,6 @@ import ShowDetail from './pages/ShowDetail';
 import ShowManagement from './pages/ShowManagement';
 import TeamManagement from './pages/TeamManagement';
 import PowerBI from './pages/PowerBI';
-import ProcessTemplates from './pages/ProcessTemplates';
 import OrdersAndSales from './pages/OrdersAndSales';
 import ShowBudgetExpense from './pages/ShowBudgetExpense';
 import Finance from './pages/Finance';
@@ -43,7 +41,6 @@ import TicketAndBooking from './pages/TicketAndBooking';
 import TicketBookingConfirm from './pages/TicketBookingConfirm';
 import TicketApproval from './pages/TicketApproval';
 import EmailJsSettings from './pages/EmailJsSettings';
-import MessageCenter from './pages/MessageCenter';
 import ShowApplication from './pages/ShowApplication';
 import ShowApplicationConfirm from './pages/ShowApplicationConfirm';
 import ShowApplicationFinance from './pages/ShowApplicationFinance';
@@ -72,7 +69,6 @@ function Sidebar({ isOpen, setIsOpen }: { isOpen: boolean; setIsOpen: (open: boo
         { icon: FileSpreadsheet, label: 'Orders & Sales', path: '/orders' },
         { icon: Users, label: 'Show Team', path: '/show-team' },
         { icon: FileSpreadsheet, label: 'Ticket & Booking', path: '/ticket_and_booking' },
-        ...(activeYear === 2026 ? [{ icon: Mail, label: 'Messages', path: '/messages' }] : []),
         { icon: Mail, label: 'EmailJS', path: '/emailjs', adminOnly: true },
       ],
     },
@@ -88,9 +84,7 @@ function Sidebar({ isOpen, setIsOpen }: { isOpen: boolean; setIsOpen: (open: boo
     {
       title: 'Admin',
       items: [
-        ...(activeYear === 2026 ? [{ icon: ClipboardList, label: 'Process Templates', path: '/process-templates' }] : []),
         { icon: Users, label: 'Team Management', path: '/team' },
-        ...(activeYear === 2026 ? [{ icon: Users, label: 'Admin Settings', path: '/admin', adminOnly: true }] : []),
       ],
     },
   ];
@@ -360,11 +354,7 @@ function AppLayout() {
             />
             <Route
               path="/process-templates"
-              element={activeYear === 2026 ? (
-                <ProtectedRoute>
-                  <ProcessTemplates />
-                </ProtectedRoute>
-              ) : <Navigate to={'/?year=' + activeYear} replace />}
+              element={<Navigate to={'/?year=' + activeYear} replace />}
             />
             <Route
               path="/team"
@@ -440,11 +430,7 @@ function AppLayout() {
             />
             <Route
               path="/messages"
-              element={activeYear === 2026 ? (
-                <ProtectedRoute>
-                  <MessageCenter />
-                </ProtectedRoute>
-              ) : <Navigate to={'/?year=' + activeYear} replace />}
+              element={<Navigate to={'/?year=' + activeYear} replace />}
             />
             <Route
               path="/ticket_and_booking"

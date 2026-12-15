@@ -1658,19 +1658,10 @@ export default function ShowDetail() {
                             ) : (
                               selectedTemplateId && (
                                 <p className="text-sm text-gray-500">
-                                  This template has no tasks yet.{activeYear === 2026 && ' Edit it from the Process Templates page.'}
+                                  This template has no tasks yet.
                                 </p>
                               )
                             )}
-                          </div>
-                        ) : activeYear === 2026 ? (
-                          <div className="space-y-3">
-                            <p className="text-sm text-gray-500">
-                              No process templates found. Create one from the Process Templates page to get started.
-                            </p>
-                            <Button variant="outline" onClick={() => navigate('/process-templates')}>
-                              Manage Templates
-                            </Button>
                           </div>
                         ) : (
                           <p className="text-sm text-gray-500">No process templates found.</p>
