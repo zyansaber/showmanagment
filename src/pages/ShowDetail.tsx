@@ -30,7 +30,7 @@ import { ArrowLeft, Plus, CheckCircle, XCircle, Clock, Edit2, Save, X, Users, Sp
 import { dbGet, dbSaveShowFields, dbSet, dbUpdate, dbRemove, schedulingDbGet, uploadStorageFile } from '@/lib/firebase';
 import type {
   Show,
-  ShowOrder,
+  ShowOrder as BaseShowOrder,
   ShowTask,
   TeamMember,
   SiteLocation,
@@ -41,6 +41,10 @@ import type {
 } from '@/types';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { PHONE_PUBLIC_KEY_SPKI } from '@/lib/phonePublicKey';
+import { customerPhoneChange, type PhoneFields } from '@/lib/customerPhone';
+
+type ShowOrder = BaseShowOrder & PhoneFields;
 
 const TASK_STATUSES: ShowTask['status'][] = ['Not Started', 'In Progress', 'Blocked', 'Done'];
 const TASK_STAGES: ShowTask['stage'][] = ['Design', 'Booking', 'Logistics', 'Marketing'];
@@ -153,6 +157,7 @@ export default function ShowDetail() {
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [isAddingOrder, setIsAddingOrder] = useState(false);
+  const [phoneDraft, setPhoneDraft] = useState<string | null>('');
   const [editingOrder, setEditingOrder] = useState<ShowOrder | null>(null);
   const [isAddingTask, setIsAddingTask] = useState(false);
   const [isEditingInfo, setIsEditingInfo] = useState(false);
@@ -594,6 +599,7 @@ export default function ShowDetail() {
     });
     setAttachmentFiles([]);
     setExistingAttachments([]);
+    setPhoneDraft('');
     setEditingOrder(null);
   };
 
@@ -639,6 +645,11 @@ export default function ShowDetail() {
 
       setIsSavingOrder(true);
       const orderId = editingOrder?.id || `ORD-${Date.now()}`;
+      const phone = await customerPhoneChange(phoneDraft, editingOrder, activeYear, orderId, PHONE_PUBLIC_KEY_SPKI);
+      if (!phone.ok) {
+        toast.error(phone.message);
+        return;
+      }
       const uploadedAttachments = await uploadAttachments(orderId, attachmentFiles);
       const mergedAttachments = [...existingAttachments, ...uploadedAttachments];
 
@@ -648,6 +659,7 @@ export default function ShowDetail() {
         chassisNumber: newOrder.chassisNumber || '',
         customerName: newOrder.customerName?.trim() || '',
         customerEmail,
+        ...phone.patch,
         model: selectedModel || '',
         orderType: newOrder.orderType as 'New Order' | 'Transfer from Stock',
         salesperson: newOrder.salesperson || '',
@@ -666,7 +678,7 @@ export default function ShowDetail() {
 
       if (editingOrder) {
         await dbUpdate(`showOrders/${order.id}`, order as unknown as Record<string, unknown>);
-        setOrders((prev) => prev.map((item) => (item.id === order.id ? order : item)));
+        setOrders((prev) => prev.map((item) => (item.id === order.id ? { ...item, ...order } : item)));
         toast.success('Order updated successfully');
       } else {
         await dbSet(`showOrders/${order.id}`, order as unknown as Record<string, unknown>);
@@ -693,6 +705,7 @@ export default function ShowDetail() {
       toast.error('Approved orders cannot be edited.');
       return;
     }
+    setPhoneDraft('');
     setEditingOrder(order);
     setExistingAttachments((order.orderAttachments as typeof existingAttachments) || []);
     setAttachmentFiles([]);
@@ -2240,6 +2253,35 @@ export default function ShowDetail() {
                             value={newOrder.customerEmail || ''}
                             onChange={(event) => setNewOrder({ ...newOrder, customerEmail: event.target.value })} />
                         </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="customer-order-phone">Customer phone{editingOrder ? '' : ' *'}</Label>
+                          <Input
+                            id="customer-order-phone"
+                            type="tel"
+                            autoComplete="off"
+                            required={!editingOrder}
+                            disabled={phoneDraft === null || isSavingOrder}
+                            maxLength={40}
+                            placeholder={editingOrder?.customerPhoneSealedV1 ? 'Enter a replacement number' : '0491 570 006 or +61 491 570 006'}
+                            value={phoneDraft ?? ''}
+                            onChange={(event) => setPhoneDraft(event.target.value)}
+                          />
+                          {editingOrder?.customerPhoneSealedV1 && (
+                            <div className="flex items-center justify-between gap-2 text-xs">
+                              <span role="status" className="text-muted-foreground">
+                                {phoneDraft === null ? 'Phone will be removed on save' : 'Leave blank to keep the saved phone'}
+                              </span>
+                              <button
+                                type="button"
+                                className="shrink-0 text-red-700 underline"
+                                disabled={isSavingOrder}
+                                onClick={() => setPhoneDraft(phoneDraft === null ? '' : null)}
+                              >
+                                {phoneDraft === null ? 'Undo' : 'Remove phone'}
+                              </button>
+                            </div>
+                          )}
+                        </div>
                         <div>
                           <Label>Order Type</Label>
                           <Select
@@ -2427,7 +2469,12 @@ export default function ShowDetail() {
                         <TableCell>{order.model || 'Not set'}</TableCell>
                         <TableCell>{order.contractNumber || 'Not set'}</TableCell>
                         <TableCell className="text-right">{formatCurrency(order.contractValue)}</TableCell>
-                        <TableCell>{order.customerName || 'Not set'}</TableCell>
+                        <TableCell>
+                          {order.customerName || 'Not set'}
+                          <p className="text-xs text-muted-foreground">
+                            {order.customerPhoneSealedV1 ? 'Phone saved securely' : 'No phone recorded'}
+                          </p>
+                        </TableCell>
                         <TableCell>{order.orderType}</TableCell>
                         <TableCell>{order.salesperson}</TableCell>
                         <TableCell>{order.date}</TableCell>

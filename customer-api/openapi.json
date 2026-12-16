@@ -1,0 +1,683 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Show Management | Customer orders by phone",
+    "version": "1.0.0",
+    "description": "Authorized server-to-server lookup only. Use the test route with the synthetic fixtures first. Production contains only encrypted phone records from Show Management in 2026 and 2027."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Same API host"
+    }
+  ],
+  "security": [
+    {
+      "BearerAuth": []
+    }
+  ],
+  "paths": {
+    "/api/v1/customers/by-phone": {
+      "post": {
+        "summary": "Find customer orders by phone",
+        "operationId": "lookupShowOrders",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Lookup"
+              },
+              "example": {
+                "phone": "0491 570 006"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Matching Show Management orders in 2026 and 2027, newest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LookupResult"
+                },
+                "example": {
+                  "phone": "+61491570006",
+                  "customer": {
+                    "customerId": "C-001",
+                    "name": "Alex Example",
+                    "email": "alex@example.com"
+                  },
+                  "orderCount": 2,
+                  "orders": [
+                    {
+                      "year": 2027,
+                      "orderKey": "2027/ORD-201",
+                      "orderId": "ORD-201",
+                      "contractNumber": "DEMO-27-01",
+                      "dealNumber": "1",
+                      "showId": "S1",
+                      "showName": "Demo Melbourne Show 2027",
+                      "date": "2027-02-19",
+                      "handoverDealer": "Frankston",
+                      "orderType": "Transfer from Stock",
+                      "model": "SRC21S",
+                      "chassisNumber": "DEMO-CH-001",
+                      "orderStatusId": "confirmation",
+                      "status": "Approved",
+                      "contractValueAUD": 89500,
+                      "depositReceivedAsEnteredAUD": 3000,
+                      "expectedHandoverDate": "2027-03-12"
+                    },
+                    {
+                      "year": 2026,
+                      "orderKey": "2026/ORD-101",
+                      "orderId": "ORD-101",
+                      "contractNumber": "DEMO-26-01",
+                      "dealNumber": "1",
+                      "showId": "S1",
+                      "showName": "Demo Melbourne Show 2026",
+                      "date": "2026-10-04",
+                      "handoverDealer": "Geelong",
+                      "orderType": "New Order",
+                      "model": "SRC19",
+                      "chassisNumber": null,
+                      "orderStatusId": "cancellation",
+                      "status": "Cancelled",
+                      "contractValueAUD": 76900,
+                      "depositReceivedAsEnteredAUD": null,
+                      "expectedHandoverDate": null
+                    }
+                  ],
+                  "environment": "production",
+                  "matchBasis": "customerId"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid phone",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "INVALID_PHONE"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Server-to-server requests only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "SERVER_ONLY"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No match",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "NO_MATCH"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Phone matches multiple contacts. Supply a verified email or customerId.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "AMBIGUOUS_PHONE"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "BODY_TOO_LARGE"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Json required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "JSON_REQUIRED"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Too many matches",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "TOO_MANY_MATCHES"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "RATE_LIMITED"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Source unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "SOURCE_UNAVAILABLE"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Source timeout",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "SOURCE_TIMEOUT"
+                }
+              }
+            }
+          }
+        },
+        "description": "Phone is mandatory. On 409, provide the known email or customer ID as well. Do not infer ownership from a phone number. Cancelled orders are included."
+      }
+    },
+    "/api/v1/test/customers/by-phone": {
+      "post": {
+        "summary": "Sandbox with synthetic orders only",
+        "operationId": "testLookupShowOrders",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Lookup"
+              },
+              "example": {
+                "phone": "0491 570 006"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Matching Show Management orders in 2026 and 2027, newest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LookupResult"
+                },
+                "example": {
+                  "phone": "+61491570006",
+                  "customer": {
+                    "customerId": "C-001",
+                    "name": "Alex Example",
+                    "email": "alex@example.com"
+                  },
+                  "orderCount": 2,
+                  "orders": [
+                    {
+                      "year": 2027,
+                      "orderKey": "2027/ORD-201",
+                      "orderId": "ORD-201",
+                      "contractNumber": "DEMO-27-01",
+                      "dealNumber": "1",
+                      "showId": "S1",
+                      "showName": "Demo Melbourne Show 2027",
+                      "date": "2027-02-19",
+                      "handoverDealer": "Frankston",
+                      "orderType": "Transfer from Stock",
+                      "model": "SRC21S",
+                      "chassisNumber": "DEMO-CH-001",
+                      "orderStatusId": "confirmation",
+                      "status": "Approved",
+                      "contractValueAUD": 89500,
+                      "depositReceivedAsEnteredAUD": 3000,
+                      "expectedHandoverDate": "2027-03-12"
+                    },
+                    {
+                      "year": 2026,
+                      "orderKey": "2026/ORD-101",
+                      "orderId": "ORD-101",
+                      "contractNumber": "DEMO-26-01",
+                      "dealNumber": "1",
+                      "showId": "S1",
+                      "showName": "Demo Melbourne Show 2026",
+                      "date": "2026-10-04",
+                      "handoverDealer": "Geelong",
+                      "orderType": "New Order",
+                      "model": "SRC19",
+                      "chassisNumber": null,
+                      "orderStatusId": "cancellation",
+                      "status": "Cancelled",
+                      "contractValueAUD": 76900,
+                      "depositReceivedAsEnteredAUD": null,
+                      "expectedHandoverDate": null
+                    }
+                  ],
+                  "environment": "test",
+                  "matchBasis": "customerId"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid phone",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "INVALID_PHONE"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Server-to-server requests only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "SERVER_ONLY"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No match",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "NO_MATCH"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Phone matches multiple contacts. Supply a verified email or customerId.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "AMBIGUOUS_PHONE"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "BODY_TOO_LARGE"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Json required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "JSON_REQUIRED"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Too many matches",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "TOO_MANY_MATCHES"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "RATE_LIMITED"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Source unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "SOURCE_UNAVAILABLE"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Source timeout",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "SOURCE_TIMEOUT"
+                }
+              }
+            }
+          }
+        },
+        "description": "Use 0491 570 006 for two results, 0491 570 007 for a shared number, and 0491 570 008 for no results. For the shared number add email lee@example.com or customerId C-003 to resolve the second contact."
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "Lookup": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "phone": {
+            "type": "string",
+            "maxLength": 40,
+            "example": "0491 570 006",
+            "description": "Australian local or international number with country calling code."
+          },
+          "customerId": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "Use a verified CRM customer ID to resolve ambiguous results."
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254
+          }
+        },
+        "required": [
+          "phone"
+        ]
+      },
+      "LookupResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "phone": {
+            "type": "string"
+          },
+          "customer": {
+            "$ref": "#/components/schemas/Customer"
+          },
+          "orderCount": {
+            "type": "integer",
+            "description": "Includes cancelled orders."
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Order"
+            }
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "test",
+              "production"
+            ]
+          },
+          "matchBasis": {
+            "type": "string",
+            "enum": [
+              "singleOrder",
+              "phoneNameEmail",
+              "customerId"
+            ]
+          }
+        },
+        "required": [
+          "phone",
+          "customer",
+          "orderCount",
+          "orders",
+          "environment",
+          "matchBasis"
+        ]
+      },
+      "Customer": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "customerId": {
+            "type": "string",
+            "nullable": true
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "customerId",
+          "name",
+          "email"
+        ]
+      },
+      "Order": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "year": {
+            "type": "integer",
+            "nullable": false
+          },
+          "orderKey": {
+            "type": "string",
+            "nullable": false
+          },
+          "orderId": {
+            "type": "string",
+            "nullable": false
+          },
+          "contractNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "dealNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "showId": {
+            "type": "string",
+            "nullable": true
+          },
+          "showName": {
+            "type": "string",
+            "nullable": true
+          },
+          "date": {
+            "type": "string",
+            "nullable": true
+          },
+          "handoverDealer": {
+            "type": "string",
+            "nullable": true
+          },
+          "orderType": {
+            "type": "string",
+            "nullable": true
+          },
+          "model": {
+            "type": "string",
+            "nullable": true
+          },
+          "chassisNumber": {
+            "type": "string",
+            "nullable": true,
+            "description": "Only for Transfer from Stock."
+          },
+          "orderStatusId": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "nullable": true
+          },
+          "contractValueAUD": {
+            "type": "number",
+            "nullable": true
+          },
+          "depositReceivedAsEnteredAUD": {
+            "type": "number",
+            "nullable": true,
+            "description": "As entered in the show order. May be a default value. Does not verify payment."
+          },
+          "expectedHandoverDate": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "year",
+          "orderKey",
+          "orderId",
+          "contractNumber",
+          "dealNumber",
+          "showId",
+          "showName",
+          "date",
+          "handoverDealer",
+          "orderType",
+          "model",
+          "chassisNumber",
+          "orderStatusId",
+          "status",
+          "contractValueAUD",
+          "depositReceivedAsEnteredAUD",
+          "expectedHandoverDate"
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "error"
+        ]
+      }
+    }
+  }
+}
