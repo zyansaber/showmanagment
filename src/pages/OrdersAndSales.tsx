@@ -13,6 +13,9 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import OrderCommentsEditor from '@/components/OrderCommentsEditor';
 import { dbGet, dbSet, dbUpdate, schedulingDbGet, uploadStorageFile } from '@/lib/firebase';
+import { activeYear } from '@/lib/showYear';
+import { PHONE_PUBLIC_KEY_SPKI } from '@/lib/phonePublicKey';
+import { customerPhoneChange, type PhoneFields } from '@/lib/customerPhone';
 import type { ScheduleOrder, Show, ShowOrder, TeamMember } from '@/types';
 import { toast } from 'sonner';
 import { ArrowUpRight, CalendarDays, Check, Download, FileSpreadsheet, Loader2, Plus, Search, Sparkles, X } from 'lucide-react';
@@ -41,7 +44,7 @@ const DEFAULT_STATUS_OPTIONS: OrderStatusOption[] = [
 type DealerStatus = 'Pending' | 'Confirmed' | 'Cancelled';
 type ShowTimelineStatus = 'Finished' | 'Current' | 'Not Started' | 'Not Held';
 
-type ShowOrderWithContract = ShowOrder & {
+type ShowOrderWithContract = ShowOrder & PhoneFields & {
   contractValue?: number;
   contractNumber?: string;
   dealNumber?: number;
@@ -288,6 +291,7 @@ export default function OrdersAndSales() {
   const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [isAddingOrder, setIsAddingOrder] = useState(false);
+  const [phoneDraft, setPhoneDraft] = useState<string | null>('');
   const [editingOrder, setEditingOrder] = useState<ShowOrderWithContract | null>(null);
   const [isSalespersonPickerOpen, setIsSalespersonPickerOpen] = useState(false);
   const [isModelPickerOpen, setIsModelPickerOpen] = useState(false);
@@ -1090,6 +1094,7 @@ export default function OrdersAndSales() {
     });
     setAttachmentFiles([]);
     setExistingAttachments([]);
+    setPhoneDraft('');
     setEditingOrder(null);
   };
 
@@ -1128,6 +1133,11 @@ export default function OrdersAndSales() {
     try {
       setIsSavingOrder(true);
       const orderId = editingOrder?.id || `ORD-${Date.now()}`;
+      const phone = await customerPhoneChange(phoneDraft, editingOrder, activeYear, orderId, PHONE_PUBLIC_KEY_SPKI);
+      if (!phone.ok) {
+        toast.error(phone.message);
+        return;
+      }
       const uploadedAttachments = await uploadAttachments(orderId, attachmentFiles);
       const mergedAttachments = [...existingAttachments, ...uploadedAttachments];
 
@@ -1145,6 +1155,7 @@ export default function OrdersAndSales() {
         chassisNumber: newOrder.chassisNumber || '',
         customerName: newOrder.customerName?.trim() || '',
         customerEmail,
+        ...phone.patch,
         model: newOrder.model || '',
         orderType: (newOrder.orderType as ShowOrder['orderType']) || 'New Order',
         salesperson: newOrder.salesperson,
@@ -1169,7 +1180,7 @@ export default function OrdersAndSales() {
 
       if (editingOrder) {
         await dbUpdate(`showOrders/${order.id}`, order as unknown as Record<string, unknown>);
-        setOrders((prev) => prev.map((item) => (item.id === order.id ? order : item)));
+        setOrders((prev) => prev.map((item) => (item.id === order.id ? { ...item, ...order } : item)));
         toast.success('Order updated successfully');
       } else {
         await dbSet(`showOrders/${order.id}`, order as unknown as Record<string, unknown>);
@@ -1221,6 +1232,7 @@ export default function OrdersAndSales() {
       toast.error('Approved orders cannot be edited.');
       return;
     }
+    setPhoneDraft('');
     setEditingOrder(order);
     setExistingAttachments((order.orderAttachments as OrderAttachment[]) || []);
     setAttachmentFiles([]);
@@ -1857,6 +1869,35 @@ export default function OrdersAndSales() {
                             value={newOrder.customerEmail || ''}
                             onChange={(event) => setNewOrder({ ...newOrder, customerEmail: event.target.value })} />
                         </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="customer-order-phone">Customer phone{editingOrder ? '' : ' *'}</Label>
+                          <Input
+                            id="customer-order-phone"
+                            type="tel"
+                            autoComplete="off"
+                            required={!editingOrder}
+                            disabled={phoneDraft === null || isSavingOrder}
+                            maxLength={40}
+                            placeholder={editingOrder?.customerPhoneSealedV1 ? 'Enter a replacement number' : '0491 570 006 or +61 491 570 006'}
+                            value={phoneDraft ?? ''}
+                            onChange={(event) => setPhoneDraft(event.target.value)}
+                          />
+                          {editingOrder?.customerPhoneSealedV1 && (
+                            <div className="flex items-center justify-between gap-2 text-xs">
+                              <span role="status" className="text-muted-foreground">
+                                {phoneDraft === null ? 'Phone will be removed on save' : 'Leave blank to keep the saved phone'}
+                              </span>
+                              <button
+                                type="button"
+                                className="shrink-0 text-red-700 underline"
+                                disabled={isSavingOrder}
+                                onClick={() => setPhoneDraft(phoneDraft === null ? '' : null)}
+                              >
+                                {phoneDraft === null ? 'Undo' : 'Remove phone'}
+                              </button>
+                            </div>
+                          )}
+                        </div>
 
                         <div className="space-y-2">
                           <Label>Order Type</Label>
@@ -2343,6 +2384,9 @@ export default function OrdersAndSales() {
                 <div>
                   <p className="text-xs uppercase text-muted-foreground">Customer</p>
                   <p className="font-medium">{detailOrder.customerName || 'Not set'}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {detailOrder.customerPhoneSealedV1 ? 'Phone saved securely' : 'No phone recorded'}
+                  </p>
                 </div>
                 <div>
                   <p className="text-xs uppercase text-muted-foreground">Model</p>

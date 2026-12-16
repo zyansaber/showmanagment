@@ -4,6 +4,7 @@
   "packageManager": "pnpm@8.10.0",
   "scripts": {
     "test:finance-year": "node --test --test-isolation=none tests/finance-year.test.mjs",
+    "test:customer-phone": "node --test tests/customer-phone.test.mjs customer-api/test/*.test.js",
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint --quiet ./src",
@@ -50,6 +51,7 @@
     "firebase": "^12.5.0",
     "framer-motion": "^11.0.0",
     "input-otp": "^1.2.4",
+    "libphonenumber-js": "1.13.18",
     "lucide-react": "^0.462.0",
     "next-themes": "^0.4.6",
     "prismjs": "^1.29.0",

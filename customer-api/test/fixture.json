@@ -1,0 +1,34 @@
+{
+  "shows": { "S1": { "name": "Demo Melbourne Show 2026", "handoverDealer": "Geelong" } },
+  "showOrders": {
+    "ORD-101": {
+      "id": "ORD-101", "showId":"S1", "date":"2026-10-04", "customerId":"C-001",
+      "customerPhoneE164":"+61491570006", "customerName":"Alex Example", "customerEmail":"alex@example.com",
+      "contractNumber":"DEMO-26-01", "dealNumber":1, "model":"SRC19", "orderType":"New Order",
+      "status":"Cancelled", "orderStatusId":"cancellation", "contractValue":76900, "deposit":5000
+    },
+    "ORD-102": {
+      "id":"ORD-102", "showId":"S1", "date":"2026-10-05", "customerId":"C-002", "customerPhoneE164":"+61491570007",
+      "customerName":"Sam Example", "customerEmail":"sam@example.com", "model":"SRC17", "status":"Pending"
+    }
+  },
+  "years": {
+    "2027": {
+      "shows": { "S1": { "name":"Demo Melbourne Show 2027" } },
+      "showOrders": {
+        "ORD-201": {
+          "id":"ORD-201", "showId":"S1", "date":"2027-02-19", "customerId":"C-001",
+          "customerPhoneE164":"+61491570006", "customerName":"Alex Example", "customerEmail":"alex@example.com",
+          "contractNumber":"DEMO-27-01", "dealNumber":1, "model":"SRC21S", "orderType":"Transfer from Stock",
+          "handoverDealer":"Frankston", "chassisNumber":"DEMO-CH-001", "orderStatusId":"confirmation",
+          "status":"Approved", "contractValue":89500, "depositReceived":3000, "expectedHandoverDate":"2027-03-12"
+        },
+        "ORD-202": {
+          "showId":"S1", "date":"2027-02-20", "customerId":"C-003", "customerPhoneE164":"+61491570007",
+          "customerName":"Lee Example", "customerEmail":"lee@example.com", "model":"SRC22", "status":"Pending"
+        },
+        "ORD-203": { "showId":"S1", "customerName":"No Phone", "model":"SRC22" }
+      }
+    }
+  }
+}

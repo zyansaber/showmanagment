@@ -125,6 +125,9 @@ dependencies:
   input-otp:
     specifier: ^1.2.4
     version: 1.4.2(react-dom@19.1.1)(react@19.1.1)
+  libphonenumber-js:
+    specifier: 1.13.18
+    version: 1.13.18
   lucide-react:
     specifier: ^0.462.0
     version: 0.462.0(react@19.1.1)
@@ -5159,6 +5162,10 @@ packages:
       prelude-ls: 1.2.1
       type-check: 0.4.0
     dev: true
+
+  /libphonenumber-js@1.13.18:
+    resolution: {integrity: sha512-2Llz3WJHYERXg0S23G9oSK2FX2eVDwjJlNiCaujI7CPedP44tFfChBv6f63hzuHQJnkIXoMOxQZ0M+XmEKjc3Q==}
+    dev: false
 
   /lie@3.3.0:
     resolution: {integrity: sha512-UaiMJzeWRlEujzAuw5LokY1L5ecNQYZKfmyZ9L7wDHb/p5etKaxXhohBcrw0EYby+G/NA52vRSN4N39dxHAIwQ==}
