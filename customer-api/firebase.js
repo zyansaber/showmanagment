@@ -18,21 +18,25 @@ export function orderSource(key, read = readNode) {
   const cache = new Map(), pending = new Map();
   const salt = randomBytes(32);
   const digest = phone => createHmac('sha256', salt).update(phone).digest('hex');
+  function openPhone(year, orderKey, sealed) {
+    if (typeof sealed !== 'string' || sealed.length > 1024) throw new Error('Invalid encrypted field');
+    const label = 'show-order-phone:v1:' + year + ':' + orderKey;
+    const plain = privateDecrypt({ key, oaepHash:'sha256', oaepLabel:Buffer.from(label),
+      padding:constants.RSA_PKCS1_OAEP_PADDING }, Buffer.from(sealed,'base64'));
+    try { return normalizePhone(plain.toString('utf8')); }
+    finally { plain.fill(0); }
+  }
+
   // Cache only a process-specific digest per ciphertext. Every request
   // checks the current snapshot, including removed, changed and deleted rows.
   function phoneDigest(year, orderKey, sealed) {
     if (typeof sealed !== 'string' || sealed.length > 1024) throw new Error('Invalid encrypted field');
-    const label = 'show-order-phone:v1:' + year + ':' + orderKey;
-    const cacheKey = JSON.stringify([label,sealed]);
+    const cacheKey = JSON.stringify([year, orderKey, sealed]);
     if (cache.has(cacheKey)) return cache.get(cacheKey);
-    const plain = privateDecrypt({ key, oaepHash:'sha256', oaepLabel:Buffer.from(label),
-      padding:constants.RSA_PKCS1_OAEP_PADDING }, Buffer.from(sealed,'base64'));
-    try {
-      const value = digest(normalizePhone(plain.toString('utf8')));
-      if (cache.size >= 12000) cache.delete(cache.keys().next().value);
-      cache.set(cacheKey, value);
-      return value;
-    } finally { plain.fill(0); }
+    const value = digest(openPhone(year, orderKey, sealed));
+    if (cache.size >= 12000) cache.delete(cache.keys().next().value);
+    cache.set(cacheKey, value);
+    return value;
   }
 
   async function index(year) {
@@ -52,6 +56,38 @@ export function orderSource(key, read = readNode) {
     return byPhone;
   }
   return {
+    // Read the full season without going through the per-phone lookup index.
+    // Phone decryption stays request-local and no plaintext is cached.
+    async season(year, signal) {
+      const prefix = yearRoot(year);
+      const [orders, shows] = await Promise.all([
+        read(prefix+'showOrders'), read(prefix+'shows')
+      ]);
+      for (const node of [orders, shows]) {
+        if (node !== null && typeof node !== 'object') throw new Error('Invalid seasonal snapshot');
+      }
+      const rows = [];
+      let count = 0;
+      for (const [orderKey, data] of Object.entries(orders ?? {})) {
+        if (data === null) continue;
+        if (typeof data !== 'object' || Array.isArray(data)) throw new Error('Invalid order');
+        let phone = null;
+        let phoneStatus = 'missing';
+        if (data.customerPhoneSealedV1 != null) {
+          if (++count % 12 === 0) await yieldEventLoop();
+          signal?.throwIfAborted();
+          try {
+            phone = openPhone(year, orderKey, data.customerPhoneSealedV1);
+            phoneStatus = 'available';
+          } catch {
+            // Do not discard the order or infer a number from other fields.
+            phoneStatus = 'unreadable';
+          }
+        }
+        rows.push({year, key:orderKey, data, phone, phoneStatus});
+      }
+      return {year, rows, shows:shows ?? {}};
+    },
     async orders(year, phone) {
       if (!pending.has(year)) pending.set(year, index(year).finally(()=>pending.delete(year)));
       const matches = (await pending.get(year)).get(digest(phone)) ?? [];

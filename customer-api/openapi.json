@@ -1,9 +1,9 @@
 {
   "openapi": "3.0.3",
   "info": {
-    "title": "Show Management | Customer orders by phone",
-    "version": "1.0.0",
-    "description": "Authorized server-to-server lookup only. Use the test route with the synthetic fixtures first. Production contains only encrypted phone records from Show Management in 2026 and 2027."
+    "title": "Show Management | All customers and orders",
+    "version": "1.1.0",
+    "description": "GET /all returns all Show Management orders in 2026 and 2027. Use the separate export credential for /all and /test/all. No phone, filters or pagination are needed. For authorized server-to-server use only."
   },
   "servers": [
     {
@@ -17,6 +17,341 @@
     }
   ],
   "paths": {
+    "/all": {
+      "get": {
+        "summary": "Get every customer group and order",
+        "operationId": "allShowOrders",
+        "description": "Includes cancelled and pending orders and orders without a phone. Each orderKey occurs once. Missing values are null. Only stock transfers include a chassis number. No attachments or internal comments are exported.",
+        "security": [
+          {
+            "ExportBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Complete read-only snapshot. No continuation token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AllResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/ExportError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/ExportError403"
+          },
+          "429": {
+            "$ref": "#/components/responses/ExportError429"
+          },
+          "503": {
+            "$ref": "#/components/responses/ExportError503"
+          },
+          "504": {
+            "$ref": "#/components/responses/ExportError504"
+          }
+        }
+      }
+    },
+    "/test/all": {
+      "get": {
+        "summary": "Test the complete export on synthetic data",
+        "operationId": "testAllShowOrders",
+        "description": "Five synthetic orders including a missing phone. No production database access.",
+        "security": [
+          {
+            "ExportBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Complete read-only snapshot. No continuation token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AllResult"
+                },
+                "example": {
+                  "customerGroupCount": 4,
+                  "orderCount": 5,
+                  "ordersByYear": {
+                    "2026": 2,
+                    "2027": 3
+                  },
+                  "ordersWithPhone": 4,
+                  "ordersWithoutPhone": 1,
+                  "unreadablePhoneCount": 0,
+                  "customers": [
+                    {
+                      "customerId": "C-003",
+                      "name": "Lee Example",
+                      "phone": "+61491570007",
+                      "email": "lee@example.com",
+                      "matchBasis": "customerId",
+                      "orderCount": 1,
+                      "orders": [
+                        {
+                          "year": 2027,
+                          "orderKey": "2027/ORD-202",
+                          "orderId": "ORD-202",
+                          "contractNumber": null,
+                          "dealNumber": null,
+                          "showId": "S1",
+                          "showName": "Demo Melbourne Show 2027",
+                          "date": "2027-02-20",
+                          "handoverDealer": null,
+                          "orderType": null,
+                          "model": "SRC22",
+                          "chassisNumber": null,
+                          "orderStatusId": null,
+                          "status": "Pending",
+                          "contractValueAUD": null,
+                          "depositReceivedAsEnteredAUD": null,
+                          "expectedHandoverDate": null,
+                          "customerName": "Lee Example",
+                          "customerEmail": "lee@example.com",
+                          "customerPhone": "+61491570007",
+                          "phoneStatus": "available",
+                          "salesperson": null,
+                          "dealerConfirm": null
+                        }
+                      ]
+                    },
+                    {
+                      "customerId": "C-001",
+                      "name": "Alex Example",
+                      "phone": "+61491570006",
+                      "email": "alex@example.com",
+                      "matchBasis": "customerId",
+                      "orderCount": 2,
+                      "orders": [
+                        {
+                          "year": 2027,
+                          "orderKey": "2027/ORD-201",
+                          "orderId": "ORD-201",
+                          "contractNumber": "DEMO-27-01",
+                          "dealNumber": "1",
+                          "showId": "S1",
+                          "showName": "Demo Melbourne Show 2027",
+                          "date": "2027-02-19",
+                          "handoverDealer": "Frankston",
+                          "orderType": "Transfer from Stock",
+                          "model": "SRC21S",
+                          "chassisNumber": "DEMO-CH-001",
+                          "orderStatusId": "confirmation",
+                          "status": "Approved",
+                          "contractValueAUD": 89500,
+                          "depositReceivedAsEnteredAUD": 3000,
+                          "expectedHandoverDate": "2027-03-12",
+                          "customerName": "Alex Example",
+                          "customerEmail": "alex@example.com",
+                          "customerPhone": "+61491570006",
+                          "phoneStatus": "available",
+                          "salesperson": null,
+                          "dealerConfirm": null
+                        },
+                        {
+                          "year": 2026,
+                          "orderKey": "2026/ORD-101",
+                          "orderId": "ORD-101",
+                          "contractNumber": "DEMO-26-01",
+                          "dealNumber": "1",
+                          "showId": "S1",
+                          "showName": "Demo Melbourne Show 2026",
+                          "date": "2026-10-04",
+                          "handoverDealer": "Geelong",
+                          "orderType": "New Order",
+                          "model": "SRC19",
+                          "chassisNumber": null,
+                          "orderStatusId": "cancellation",
+                          "status": "Cancelled",
+                          "contractValueAUD": 76900,
+                          "depositReceivedAsEnteredAUD": null,
+                          "expectedHandoverDate": null,
+                          "customerName": "Alex Example",
+                          "customerEmail": "alex@example.com",
+                          "customerPhone": "+61491570006",
+                          "phoneStatus": "available",
+                          "salesperson": null,
+                          "dealerConfirm": null
+                        }
+                      ]
+                    },
+                    {
+                      "customerId": "C-002",
+                      "name": "Sam Example",
+                      "phone": "+61491570007",
+                      "email": "sam@example.com",
+                      "matchBasis": "customerId",
+                      "orderCount": 1,
+                      "orders": [
+                        {
+                          "year": 2026,
+                          "orderKey": "2026/ORD-102",
+                          "orderId": "ORD-102",
+                          "contractNumber": null,
+                          "dealNumber": null,
+                          "showId": "S1",
+                          "showName": "Demo Melbourne Show 2026",
+                          "date": "2026-10-05",
+                          "handoverDealer": "Geelong",
+                          "orderType": null,
+                          "model": "SRC17",
+                          "chassisNumber": null,
+                          "orderStatusId": null,
+                          "status": "Pending",
+                          "contractValueAUD": null,
+                          "depositReceivedAsEnteredAUD": null,
+                          "expectedHandoverDate": null,
+                          "customerName": "Sam Example",
+                          "customerEmail": "sam@example.com",
+                          "customerPhone": "+61491570007",
+                          "phoneStatus": "available",
+                          "salesperson": null,
+                          "dealerConfirm": null
+                        }
+                      ]
+                    },
+                    {
+                      "customerId": null,
+                      "name": "No Phone",
+                      "phone": null,
+                      "email": null,
+                      "matchBasis": "singleOrder",
+                      "orderCount": 1,
+                      "orders": [
+                        {
+                          "year": 2027,
+                          "orderKey": "2027/ORD-203",
+                          "orderId": "ORD-203",
+                          "contractNumber": null,
+                          "dealNumber": null,
+                          "showId": "S1",
+                          "showName": "Demo Melbourne Show 2027",
+                          "date": null,
+                          "handoverDealer": null,
+                          "orderType": null,
+                          "model": "SRC22",
+                          "chassisNumber": null,
+                          "orderStatusId": null,
+                          "status": null,
+                          "contractValueAUD": null,
+                          "depositReceivedAsEnteredAUD": null,
+                          "expectedHandoverDate": null,
+                          "customerName": "No Phone",
+                          "customerEmail": null,
+                          "customerPhone": null,
+                          "phoneStatus": "missing",
+                          "salesperson": null,
+                          "dealerConfirm": null
+                        }
+                      ]
+                    }
+                  ],
+                  "environment": "test"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/ExportError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/ExportError403"
+          },
+          "429": {
+            "$ref": "#/components/responses/ExportError429"
+          },
+          "503": {
+            "$ref": "#/components/responses/ExportError503"
+          },
+          "504": {
+            "$ref": "#/components/responses/ExportError504"
+          }
+        }
+      }
+    },
+    "/api/v1/customers/all": {
+      "get": {
+        "summary": "Get every customer group and order",
+        "operationId": "allShowOrdersV1",
+        "description": "Includes cancelled and pending orders and orders without a phone. Each orderKey occurs once. Missing values are null. Only stock transfers include a chassis number. No attachments or internal comments are exported.",
+        "security": [
+          {
+            "ExportBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Complete read-only snapshot. No continuation token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AllResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/ExportError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/ExportError403"
+          },
+          "429": {
+            "$ref": "#/components/responses/ExportError429"
+          },
+          "503": {
+            "$ref": "#/components/responses/ExportError503"
+          },
+          "504": {
+            "$ref": "#/components/responses/ExportError504"
+          }
+        }
+      }
+    },
+    "/api/v1/test/customers/all": {
+      "get": {
+        "summary": "Test the complete export on synthetic data",
+        "operationId": "testAllShowOrdersV1",
+        "description": "Five synthetic orders including a missing phone. No production database access.",
+        "security": [
+          {
+            "ExportBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Complete read-only snapshot. No continuation token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AllResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/ExportError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/ExportError403"
+          },
+          "429": {
+            "$ref": "#/components/responses/ExportError429"
+          },
+          "503": {
+            "$ref": "#/components/responses/ExportError503"
+          },
+          "504": {
+            "$ref": "#/components/responses/ExportError504"
+          }
+        }
+      }
+    },
     "/api/v1/customers/by-phone": {
       "post": {
         "summary": "Find customer orders by phone",
@@ -475,6 +810,11 @@
       "BearerAuth": {
         "type": "http",
         "scheme": "bearer"
+      },
+      "ExportBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Dedicated SHOW_ALL_TOKEN. The phone lookup credential cannot access exports."
       }
     },
     "schemas": {
@@ -677,6 +1017,321 @@
         "required": [
           "error"
         ]
+      },
+      "ExportOrder": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "year": {
+            "type": "integer",
+            "nullable": false
+          },
+          "orderKey": {
+            "type": "string",
+            "nullable": false
+          },
+          "orderId": {
+            "type": "string",
+            "nullable": false
+          },
+          "contractNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "dealNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "showId": {
+            "type": "string",
+            "nullable": true
+          },
+          "showName": {
+            "type": "string",
+            "nullable": true
+          },
+          "date": {
+            "type": "string",
+            "nullable": true
+          },
+          "handoverDealer": {
+            "type": "string",
+            "nullable": true
+          },
+          "orderType": {
+            "type": "string",
+            "nullable": true
+          },
+          "model": {
+            "type": "string",
+            "nullable": true
+          },
+          "chassisNumber": {
+            "type": "string",
+            "nullable": true,
+            "description": "Only for Transfer from Stock."
+          },
+          "orderStatusId": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "nullable": true
+          },
+          "contractValueAUD": {
+            "type": "number",
+            "nullable": true
+          },
+          "depositReceivedAsEnteredAUD": {
+            "type": "number",
+            "nullable": true,
+            "description": "As entered in the show order. May be a default value. Does not verify payment."
+          },
+          "expectedHandoverDate": {
+            "type": "string",
+            "nullable": true
+          },
+          "customerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "customerEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "customerPhone": {
+            "type": "string",
+            "nullable": true
+          },
+          "phoneStatus": {
+            "type": "string",
+            "enum": [
+              "available",
+              "missing",
+              "unreadable"
+            ]
+          },
+          "salesperson": {
+            "type": "string",
+            "nullable": true
+          },
+          "dealerConfirm": {
+            "type": "boolean",
+            "nullable": true
+          }
+        },
+        "required": [
+          "year",
+          "orderKey",
+          "orderId",
+          "contractNumber",
+          "dealNumber",
+          "showId",
+          "showName",
+          "date",
+          "handoverDealer",
+          "orderType",
+          "model",
+          "chassisNumber",
+          "orderStatusId",
+          "status",
+          "contractValueAUD",
+          "depositReceivedAsEnteredAUD",
+          "expectedHandoverDate",
+          "customerName",
+          "customerEmail",
+          "customerPhone",
+          "phoneStatus",
+          "salesperson",
+          "dealerConfirm"
+        ]
+      },
+      "CustomerGroup": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "customerId": {
+            "type": "string",
+            "nullable": true
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "matchBasis": {
+            "type": "string",
+            "enum": [
+              "customerId",
+              "phoneNameEmail",
+              "singleOrder"
+            ]
+          },
+          "orderCount": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExportOrder"
+            }
+          }
+        },
+        "required": [
+          "customerId",
+          "name",
+          "phone",
+          "email",
+          "matchBasis",
+          "orderCount",
+          "orders"
+        ],
+        "description": "Contact fields come from the newest order. Grouping uses customer ID, or a complete match on normalized phone, name and email when no ID exists. Orders with insufficient identity data remain separate."
+      },
+      "AllResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "customerGroupCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Number of groups, which can exceed the number of unique people."
+          },
+          "orderCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "ordersByYear": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "2026": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "2027": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "2026",
+              "2027"
+            ]
+          },
+          "ordersWithPhone": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "ordersWithoutPhone": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Includes missing and unreadable phone fields."
+          },
+          "unreadablePhoneCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "customers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerGroup"
+            }
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "production",
+              "test"
+            ]
+          }
+        },
+        "required": [
+          "customerGroupCount",
+          "orderCount",
+          "ordersByYear",
+          "ordersWithPhone",
+          "ordersWithoutPhone",
+          "unreadablePhoneCount",
+          "customers",
+          "environment"
+        ]
+      }
+    },
+    "responses": {
+      "ExportError401": {
+        "description": "Unauthorized",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "UNAUTHORIZED"
+            }
+          }
+        }
+      },
+      "ExportError403": {
+        "description": "Server-to-server requests only",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "SERVER_ONLY"
+            }
+          }
+        }
+      },
+      "ExportError429": {
+        "description": "Rate limited",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "RATE_LIMITED"
+            }
+          }
+        }
+      },
+      "ExportError503": {
+        "description": "Source unavailable",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "SOURCE_UNAVAILABLE"
+            }
+          }
+        }
+      },
+      "ExportError504": {
+        "description": "Source timeout",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "SOURCE_TIMEOUT"
+            }
+          }
+        }
       }
     }
   }

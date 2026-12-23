@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { once } from 'node:events';
-import { createPrivateKey, randomBytes } from 'node:crypto';
+import { createPrivateKey } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { orderSource } from '../firebase.js';
 import { route, testRoute, service } from '../http.js';
@@ -31,8 +31,9 @@ test('hosted key reads both browser form saves through the order endpoint', {ski
   });
   const fixture = readJSON('browser-orders.json');
   const source = orderSource(key, async path => fixture[path] ?? null);
-  const token = randomBytes(32).toString('base64url');
-  const server = service({source,token});
+  const token = process.env.SHOW_API_TOKEN;
+  const allToken = process.env.SHOW_ALL_TOKEN;
+  const server = service({source,token,allToken});
   server.listen(0,'127.0.0.1');
   await once(server,'listening');
   t.after(()=>{ server.closeAllConnections(); server.close(); });
@@ -49,6 +50,21 @@ test('hosted key reads both browser form saves through the order endpoint', {ski
     throw new Error('Browser save to lookup mismatch');
   }
   t.diagnostic('FORM_REPLAY_OK 200, 2 orders, both years, new + stock transfer, customer, model, value and chassis verified');
+  const denied = await fetch(new URL('/all',url), {
+    headers:{Authorization:'Bearer ' + token}, redirect:'error'
+  });
+  if (denied.status !== 401) throw new Error('Lookup token unexpectedly authorized for export');
+  t.diagnostic('ALL_SCOPE_OK lookup token rejected for GET /all with 401');
+  const all = await fetch(new URL('/all',url), {
+    headers:{Authorization:'Bearer ' + allToken}, redirect:'error'
+  });
+  const result = await all.json();
+  if (all.status !== 200 || result.customerGroupCount !== 1 || result.orderCount !== 2 ||
+    result.ordersWithPhone !== 2 || result.customers[0].phone !== data.phone ||
+    result.customers[0].orders.some(o=>o.customerPhone !== data.phone)) {
+    throw new Error('Browser save to full export mismatch');
+  }
+  t.diagnostic('ALL_FORM_REPLAY_OK 200, both encrypted form saves in one group');
 });
 
 // Probe the already serving revision using this same service's own URL only.
