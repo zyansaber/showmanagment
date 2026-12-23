@@ -69,7 +69,7 @@ test('unknown fields and malformed searches never initiate a read', async () => 
 async function fixture(t, options={}) {
   let reads = 0;
   const source = orderSource(privateKey,async ()=>{reads++;return null;});
-  const api = service({source,demo,token,...options});
+  const api = service({source,demo,token,allToken:randomBytes(32).toString('base64url'),...options});
   api.listen(0,'127.0.0.1');
   await once(api,'listening');
   t.after(()=>{ api.closeAllConnections(); api.close(); });

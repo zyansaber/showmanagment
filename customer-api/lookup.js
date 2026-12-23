@@ -4,8 +4,8 @@ export class Problem extends Error {
   constructor(status, code) { super(code); this.status = status; }
 }
 
-const str = value => typeof value === 'string' && value.trim() ? value.trim() : null;
-const id = value => Number.isSafeInteger(value) ? String(value) : str(value);
+export const str = value => typeof value === 'string' && value.trim() ? value.trim() : null;
+export const id = value => Number.isSafeInteger(value) ? String(value) : str(value);
 const money = value => {
   if (typeof value === 'number' && Number.isFinite(value)) return value;
   if (typeof value !== 'string' || !/^\$?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(value.trim())) return null;
@@ -28,7 +28,7 @@ export function yearRoot(year) {
   return year === 2026 ? '' : 'years/' + year + '/';
 }
 
-function formatOrder({year, key, data:o}, show) {
+export function formatOrder({year, key, data:o}, show) {
   const type = str(o.orderType);
   return {
     year, orderKey: year + '/' + key, orderId: id(o.id) ?? id(o.orderId) ?? key,
