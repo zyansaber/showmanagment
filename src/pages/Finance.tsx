@@ -695,6 +695,7 @@ export default function Finance() {
 
     const rows = internalOrders.map((order) => ({
       'Show ID': order.showId,
+      'Show Name': showLookup[order.showId]?.name ?? '',
       Dealership: order.dealership,
       'Internal Sales Order Number': order.internalSalesOrderNumber,
       'Internal Sales Order Number (Dealer)': order.internalSalesOrderNumberDealer,
