@@ -67,6 +67,12 @@ pnpm run dev
 pnpm run build
 ```
 
+## Access
+
+The dashboard and all standard pages open without an account in both years. Anyone who can reach the site can view orders and finance data and use the standard create, edit, import and delete controls. Old `/login` links open the dashboard for the selected year.
+
+The four admin pages (`/admin`, `/budget-setting`, `/emailjs` and `/schedule-dealer-mapping`) prompt for administrator credentials. Admin access lasts until logout or a full page reload, including a year switch. The UI checks the admin role on the client. Firebase rules and the customer API's separate access controls are unchanged.
+
 ## Show years and 2027 Finance Result
 
 - The header switches the entire app between 2026 and 2027. Switching reloads the app so pending state and cached data cannot cross years. Links retain `?year=2027`; legacy public approval/profile links without a year continue to use 2026.

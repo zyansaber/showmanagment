@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { dbGet, dbRemove, dbSet, dbUpdate } from '@/lib/firebase';
 
 export type AuthRole = 'admin' | 'user';
@@ -18,42 +18,14 @@ type AuthUser = {
 type AuthContextValue = {
   user: AuthUser | null;
   accounts: AuthAccount[];
-  loading: boolean;
   login: (username: string, password: string) => Promise<{ ok: boolean; message?: string }>;
-  registerUser: (username: string, password: string) => Promise<{ ok: boolean; message?: string }>;
   logout: () => void;
-  refreshAccounts: () => Promise<void>;
   createAccount: (account: AuthAccount) => Promise<void>;
   updateAccount: (username: string, updates: Partial<Omit<AuthAccount, 'username'>>) => Promise<void>;
   deleteAccount: (username: string) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
-
-const STORAGE_KEY = 'show-manager-auth-user';
-const DEFAULT_ADMIN: AuthAccount = {
-  username: 'admin',
-  password: 'admin',
-  role: 'admin',
-};
-
-const loadStoredUser = () => {
-  const stored = localStorage.getItem(STORAGE_KEY);
-  if (!stored) return null;
-  try {
-    return JSON.parse(stored) as AuthUser;
-  } catch {
-    return null;
-  }
-};
-
-const persistUser = (user: AuthUser | null) => {
-  if (!user) {
-    localStorage.removeItem(STORAGE_KEY);
-    return;
-  }
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(user));
-};
 
 const normalizeAccounts = (data: unknown): AuthAccount[] => {
   if (!data || typeof data !== 'object') return [];
@@ -62,113 +34,33 @@ const normalizeAccounts = (data: unknown): AuthAccount[] => {
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [accounts, setAccounts] = useState<AuthAccount[]>([]);
-  const [userAccounts, setUserAccounts] = useState<AuthAccount[]>([]);
-  const [user, setUser] = useState<AuthUser | null>(() => loadStoredUser());
-  const [loading, setLoading] = useState(true);
-  const [accountsSource, setAccountsSource] = useState<'db' | 'unknown'>('unknown');
+  // Only explicit admin sign-in loads accounts. A legacy localStorage role
+  // is neither needed for standard pages nor proof of administrator access.
+  const [adminUsername, setAdminUsername] = useState<string | null>(null);
+  const user = useMemo(() => {
+    const admin = accounts.find(account => account.username === adminUsername && account.role === 'admin');
+    return admin ? { username: admin.username, role: admin.role } : null;
+  }, [accounts, adminUsername]);
 
-  const ensureDefaultAdmin = useCallback(async (data: AuthAccount[]) => {
-    if (data.length > 0) return;
-    await dbSet('authAccounts', {
-      [DEFAULT_ADMIN.username]: DEFAULT_ADMIN,
-    });
-  }, []);
-
-  const refreshAccounts = useCallback(async () => {
+  const login = useCallback(async (username: string, password: string) => {
     try {
-      const [authData, userData] = await Promise.all([dbGet('authAccounts'), dbGet('userAccounts')]);
-      const normalised = normalizeAccounts(authData);
-      await ensureDefaultAdmin(normalised);
-      const updatedData = normalised.length === 0 ? [DEFAULT_ADMIN] : normalised;
-      setAccounts(updatedData);
-      setUserAccounts(normalizeAccounts(userData));
-      setAccountsSource('db');
-    } catch (error) {
-      console.error(error);
-      setAccounts([]);
-      setUserAccounts([]);
-      setAccountsSource('unknown');
-    }
-  }, [ensureDefaultAdmin]);
-
-  useEffect(() => {
-    const load = async () => {
-      await refreshAccounts();
-      setLoading(false);
-    };
-    load();
-  }, [refreshAccounts]);
-
-  useEffect(() => {
-    if (!user) return;
-    if (accountsSource !== 'db') return;
-    const exists = [...accounts, ...userAccounts].find((account) => account.username === user.username);
-    if (!exists) {
-      setUser(null);
-      persistUser(null);
-    }
-  }, [accounts, accountsSource, user, userAccounts]);
-
-  const login = useCallback(
-    async (username: string, password: string) => {
-      try {
-        const [authData, userData] = await Promise.all([dbGet('authAccounts'), dbGet('userAccounts')]);
-        const normalised = normalizeAccounts(authData);
-        await ensureDefaultAdmin(normalised);
-        const latestAccounts = normalised.length === 0 ? [DEFAULT_ADMIN] : normalised;
-        const latestUserAccounts = normalizeAccounts(userData);
-        setAccounts(latestAccounts);
-        setUserAccounts(latestUserAccounts);
-        const account = [...latestAccounts, ...latestUserAccounts].find(
-          (item) => item.username === username.trim()
-        );
-        if (!account || account.password !== password) {
-          return { ok: false, message: 'Invalid username or password.' };
-        }
-        const nextUser = { username: account.username, role: account.role } satisfies AuthUser;
-        setUser(nextUser);
-        persistUser(nextUser);
-        return { ok: true };
-      } catch (error) {
-        console.error(error);
-        return { ok: false, message: 'Unable to reach authentication service.' };
+      const latestAccounts = normalizeAccounts(await dbGet('authAccounts'));
+      const admin = latestAccounts.find(account => account.role === 'admin' && account.username === username.trim());
+      if (!admin || !password || admin.password !== password) {
+        return { ok: false, message: 'Invalid admin username or password.' };
       }
-    },
-    [ensureDefaultAdmin]
-  );
-
-  const registerUser = useCallback(async (username: string, password: string) => {
-    const trimmedUsername = username.trim();
-    if (!trimmedUsername || !password) {
-      return { ok: false, message: 'Please enter username and password.' };
-    }
-    try {
-      const [authData, userData] = await Promise.all([dbGet('authAccounts'), dbGet('userAccounts')]);
-      const adminAccounts = normalizeAccounts(authData);
-      const existingUserAccounts = normalizeAccounts(userData);
-      const exists = [...adminAccounts, ...existingUserAccounts].some(
-        (account) => account.username === trimmedUsername
-      );
-      if (exists) {
-        return { ok: false, message: 'Username already exists.' };
-      }
-      const account: AuthAccount = {
-        username: trimmedUsername,
-        password,
-        role: 'user',
-      };
-      await dbSet(`userAccounts/${trimmedUsername}`, account as unknown as Record<string, unknown>);
-      setUserAccounts((prev) => [...prev, account]);
+      setAccounts(latestAccounts);
+      setAdminUsername(admin.username);
       return { ok: true };
     } catch (error) {
       console.error(error);
-      return { ok: false, message: 'Unable to register right now.' };
+      return { ok: false, message: 'Unable to reach authentication service.' };
     }
   }, []);
 
   const logout = useCallback(() => {
-    setUser(null);
-    persistUser(null);
+    setAdminUsername(null);
+    setAccounts([]);
   }, []);
 
   const createAccount = useCallback(async (account: AuthAccount) => {
@@ -195,11 +87,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     () => ({
       user,
       accounts,
-      loading,
       login,
-      registerUser,
       logout,
-      refreshAccounts,
       createAccount,
       updateAccount,
       deleteAccount,
@@ -209,10 +98,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       createAccount,
       deleteAccount,
       login,
-      loading,
       logout,
-      refreshAccounts,
-      registerUser,
       updateAccount,
       user,
     ]

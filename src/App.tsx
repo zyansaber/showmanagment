@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BrowserRouter, Routes, Route, useNavigate, useLocation } from 'react-router-dom';
+import { BrowserRouter, Navigate, Outlet, Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -31,7 +31,7 @@ import OrdersAndSales from './pages/OrdersAndSales';
 import ShowBudgetExpense from './pages/ShowBudgetExpense';
 import Finance from './pages/Finance';
 import FinanceDetail from './pages/FinanceDetail';
-import Login from './pages/Login';
+import AdminLogin from './pages/AdminLogin';
 import AdminSettings from './pages/AdminSettings';
 import BudgetSetting from './pages/BudgetSetting';
 import ShowTeamAssignments from './pages/ShowTeamAssignments';
@@ -45,9 +45,7 @@ import ShowApplication from './pages/ShowApplication';
 import ShowApplicationConfirm from './pages/ShowApplicationConfirm';
 import ShowApplicationFinance from './pages/ShowApplicationFinance';
 import ScheduleDealerMappingPage from './pages/ScheduleDealerMapping';
-import ProtectedRoute from './components/ProtectedRoute';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { Navigate } from 'react-router-dom';
 import ShowYearSwitch from './components/ShowYearSwitch';
 import { activeYear } from './lib/showYear';
 
@@ -179,7 +177,11 @@ function Sidebar({ isOpen, setIsOpen }: { isOpen: boolean; setIsOpen: (open: boo
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => logout()}
+                onClick={() => {
+                  logout();
+                  navigate('/?year=' + activeYear, { replace: true });
+                  if (window.innerWidth < 1024) setIsOpen(false);
+                }}
                 className="mt-3 w-full justify-start text-white hover:bg-slate-700"
               >
                 Logout
@@ -204,9 +206,8 @@ function Sidebar({ isOpen, setIsOpen }: { isOpen: boolean; setIsOpen: (open: boo
   );
 }
 
-function AppLayout() {
-  const [sidebarOpen, setSidebarOpen] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
-  const { user, loading } = useAuth();
+function AppRoutes() {
+  const { user } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -225,51 +226,48 @@ function AppLayout() {
     window.addEventListener('beforeinstallprompt', suppressInstallPromptOutsideTeam);
     return () => window.removeEventListener('beforeinstallprompt', suppressInstallPromptOutsideTeam);
   }, []);
-  const isLoginPage = location.pathname === '/login';
-  const isStandaloneShowExcelPage = location.pathname === '/shows-excel';
-  const isStandaloneBudgetActualsPage = location.pathname === '/budget-actuals-editor';
-  const isStandaloneTeamMemberPage = location.pathname.startsWith('/team/');
-  const isStandaloneTicketConfirmPage = location.pathname.startsWith('/ticket-confirm/');
-  const isStandaloneTicketApprovalPage = location.pathname.startsWith('/ticket-approval/');
-  const isStandaloneShowApplicationConfirmPage = location.pathname.startsWith('/show-application-confirm/');
-  const isStandaloneShowApplicationFinancePage = location.pathname.startsWith('/show-application-finance/');
 
-  if (loading) {
-    return <div className="min-h-screen flex items-center justify-center text-slate-500">Loading…</div>;
-  }
+  return (
+    <Routes>
+      <Route path="/login" element={<Navigate to={{ pathname: '/', search: location.search, hash: location.hash }} replace />} />
+      <Route path="/shows-excel" element={<ShowExcelList />} />
+      <Route path="/budget-actuals-editor" element={<ShowBudgetExpense editableActuals />} />
+      <Route path="/team/:memberSlug/:sectionSlug?" element={<TeamMemberProfile />} />
+      <Route path="/ticket-confirm/:token" element={<TicketBookingConfirm />} />
+      <Route path="/ticket-approval/:token" element={<TicketApproval />} />
+      <Route path="/show-application-confirm/:token" element={<ShowApplicationConfirm />} />
+      <Route path="/show-application-finance/:token" element={<ShowApplicationFinance />} />
 
-  if (!user && !isLoginPage && !isStandaloneTeamMemberPage && !isStandaloneTicketConfirmPage && !isStandaloneTicketApprovalPage && !isStandaloneShowApplicationConfirmPage && !isStandaloneShowApplicationFinancePage) {
-    return <Navigate to={'/login?year=' + activeYear} state={{ from: location.pathname + location.search + location.hash }} replace />;
-  }
+      <Route element={<AppLayout />}>
+        <Route path="/" element={<Dashboard />} />
+        <Route path="/calendar" element={<ShowCalendar />} />
+        <Route path="/shows" element={<ShowManagement />} />
+        <Route path="/show-application" element={<ShowApplication />} />
+        <Route path="/show/:id" element={<ShowDetail />} />
+        <Route path="/orders" element={<OrdersAndSales />} />
+        <Route path="/team" element={<TeamManagement />} />
+        <Route path="/powerbi" element={<PowerBI />} />
+        <Route path="/budget" element={<ShowBudgetExpense />} />
+        <Route path="/show-team" element={<ShowTeamAssignments />} />
+        <Route path="/finance" element={<Finance />} />
+        <Route path="/finance-detail" element={<FinanceDetail />} />
+        <Route path="/ticket_and_booking" element={<TicketAndBooking />} />
+        <Route path="/process-templates" element={<Navigate to={'/?year=' + activeYear} replace />} />
+        <Route path="/messages" element={<Navigate to={'/?year=' + activeYear} replace />} />
 
-  if (isLoginPage) {
-    return (
-      <Routes>
-        <Route path="/login" element={<Login />} />
-      </Routes>
-    );
-  }
+        <Route element={user?.role === 'admin' ? <Outlet /> : <AdminLogin />}>
+          <Route path="/budget-setting" element={<BudgetSetting />} />
+          <Route path="/admin" element={<AdminSettings />} />
+          <Route path="/emailjs" element={<EmailJsSettings />} />
+          <Route path="/schedule-dealer-mapping" element={<ScheduleDealerMappingPage />} />
+        </Route>
+      </Route>
+    </Routes>
+  );
+}
 
-  if (isStandaloneShowExcelPage || isStandaloneBudgetActualsPage || isStandaloneTeamMemberPage || isStandaloneTicketConfirmPage || isStandaloneTicketApprovalPage || isStandaloneShowApplicationConfirmPage || isStandaloneShowApplicationFinancePage) {
-    return (
-      <Routes>
-        <Route
-          path="/shows-excel"
-          element={
-            <ProtectedRoute>
-              <ShowExcelList />
-            </ProtectedRoute>
-          }
-        />
-        <Route path="/budget-actuals-editor" element={<ProtectedRoute><ShowBudgetExpense editableActuals /></ProtectedRoute>} />
-        <Route path="/team/:memberSlug/:sectionSlug?" element={<TeamMemberProfile />} />
-        <Route path="/ticket-confirm/:token" element={<TicketBookingConfirm />} />
-        <Route path="/ticket-approval/:token" element={<TicketApproval />} />
-        <Route path="/show-application-confirm/:token" element={<ShowApplicationConfirm />} />
-        <Route path="/show-application-finance/:token" element={<ShowApplicationFinance />} />
-      </Routes>
-    );
-  }
+function AppLayout() {
+  const [sidebarOpen, setSidebarOpen] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50">
@@ -303,160 +301,7 @@ function AppLayout() {
 
         {/* Page content */}
         <main className="p-3 sm:p-6">
-          <Routes>
-            <Route
-              path="/"
-              element={
-                <ProtectedRoute>
-                  <Dashboard />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/calendar"
-              element={
-                <ProtectedRoute>
-                  <ShowCalendar />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/shows"
-              element={
-                <ProtectedRoute>
-                  <ShowManagement />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/show-application"
-              element={
-                <ProtectedRoute>
-                  <ShowApplication />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/show/:id"
-              element={
-                <ProtectedRoute>
-                  <ShowDetail />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/orders"
-              element={
-                <ProtectedRoute>
-                  <OrdersAndSales />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/process-templates"
-              element={<Navigate to={'/?year=' + activeYear} replace />}
-            />
-            <Route
-              path="/team"
-              element={
-                <ProtectedRoute>
-                  <TeamManagement />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/team/:memberSlug/:sectionSlug?"
-              element={
-                <ProtectedRoute>
-                  <TeamMemberProfile />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/powerbi"
-              element={
-                <ProtectedRoute>
-                  <PowerBI />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/budget"
-              element={
-                <ProtectedRoute>
-                  <ShowBudgetExpense />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/show-team"
-              element={
-                <ProtectedRoute>
-                  <ShowTeamAssignments />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/finance"
-              element={
-                <ProtectedRoute>
-                  <Finance />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/finance-detail"
-              element={
-                <ProtectedRoute>
-                  <FinanceDetail />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/budget-setting"
-              element={
-                <ProtectedRoute requiredRole="admin">
-                  <BudgetSetting />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/admin"
-              element={
-                <ProtectedRoute requiredRole="admin">
-                  <AdminSettings />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/messages"
-              element={<Navigate to={'/?year=' + activeYear} replace />}
-            />
-            <Route
-              path="/ticket_and_booking"
-              element={
-                <ProtectedRoute>
-                  <TicketAndBooking />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/emailjs"
-              element={
-                <ProtectedRoute requiredRole="admin">
-                  <EmailJsSettings />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/schedule-dealer-mapping"
-              element={
-                <ProtectedRoute requiredRole="admin">
-                  <ScheduleDealerMappingPage />
-                </ProtectedRoute>
-              }
-            />
-          </Routes>
+          <Outlet />
         </main>
       </div>
     </div>
@@ -469,7 +314,7 @@ const App = () => (
       <Toaster />
       <AuthProvider>
         <BrowserRouter>
-          <AppLayout />
+          <AppRoutes />
         </BrowserRouter>
       </AuthProvider>
     </TooltipProvider>
