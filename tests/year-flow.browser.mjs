@@ -9,14 +9,25 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const out = new URL('../.test-output/', import.meta.url);
 await fs.mkdir(out, { recursive: true });
 const fixture = {
-  authAccounts: { admin: { username: 'admin', password: 'test-only', role: 'admin' } },
+  authAccounts: {
+    admin: { username: 'admin', password: 'test-only', role: 'admin' },
+    staff: { username: 'staff', password: 'test-only', role: 'user' },
+  },
   shows: { legacy: { id: 'legacy', name: 'Original 2026 Show', dealership: 'Geelong', startDate: '2026-12-10', finishDate: '2026-12-12', target2026: 5, status: 'Not Started', siteLocation: { state: 'VIC', suburb: 'Geelong' }, teamMembers: [] } },
   showBudgets: { legacy: { totalDealerCost: 600, totalFactoryCosts: 400 } },
   years: { 2027: {} },
 };
 const mock = `
-import { activeYear, yearPath } from '/src/lib/showYear.ts';
+import { activeYear, yearPath as resolvePath } from '/src/lib/showYear.ts';
 import { mergeShowFields } from '/src/lib/showPlanning.ts';
+// Track account reads and writes across reloads, including year changes.
+const yearPath = (path) => {
+  const resolved = resolvePath(path);
+  if (['authAccounts', 'userAccounts'].includes(resolved.split('/')[0])) {
+    sessionStorage.setItem('test-account-access', resolved);
+  }
+  return resolved;
+};
 const read = () => JSON.parse(localStorage.getItem('test-db'));
 const lookup = (root, path) => path.split('/').reduce((value, key) => value?.[key], root) ?? null;
 const put = (root, path, value) => { const parts = path.split('/'); let node = root; for (const part of parts.slice(0, -1)) node = node[part] ??= {}; if (value === null) delete node[parts.at(-1)]; else node[parts.at(-1)] = value; };
@@ -54,7 +65,6 @@ try {
   const context = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
   await context.addInitScript((data) => {
     if (!localStorage.getItem('test-db')) localStorage.setItem('test-db', JSON.stringify(data));
-    localStorage.setItem('show-manager-auth-user', JSON.stringify({ username: 'admin', role: 'admin' }));
   }, fixture);
   await context.route('**/*', (route) => {
     const url = new URL(route.request().url());
@@ -66,15 +76,29 @@ try {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   const waitText = async (text) => page.getByText(text, { exact: true }).first().waitFor({ timeout: 30000 });
-  await page.goto('http://127.0.0.1:5173/budget?year=2026');
+  const origin = 'http://127.0.0.1:5173';
+  const checkGuestDashboard = async (year) => {
+    await waitText(`${year} Show Dashboard`);
+    assert.equal(page.url(), `${origin}/?year=${year}`);
+    assert.equal(await page.locator('input[type=password]').count(), 0);
+    assert.equal(await page.getByText(/^(Account Login|Create account|Logout|EmailJS|Budget setting)$/i).count(), 0);
+    assert.equal(await page.evaluate(() => localStorage.getItem('show-manager-auth-user')), null);
+  };
+  await page.goto(origin + '/?year=2027');
+  await checkGuestDashboard(2027);
+  await page.goto(origin + '/login?year=2026');
+  await checkGuestDashboard(2026);
+  await page.goto(origin + '/orders?year=2027');
+  await page.getByRole('heading', { name: 'Orders & Sales', exact: true }).waitFor();
+  await page.goto(origin + '/budget?year=2026');
   await waitText('Original 2026 Show');
   assert.equal(await page.getByRole('button', { name: 'Import Excel', exact: true }).count(), 0);
   assert.equal(await page.getByRole('button', { name: 'Export Excel', exact: true }).count(), 0);
-  assert.equal(await page.getByRole('columnheader', { name: 'Month 2027', exact: true }).count(), 0);
+  assert.equal(await page.locator('thead th').filter({ hasText: /^Month 2027$/ }).count(), 0);
   await page.getByRole('button', { name: '2027', exact: true }).click();
   await waitText('Awaiting 2027 data');
   await page.getByRole('row').filter({ hasText: 'Original 2026 Show' }).getByText('Geelong', { exact: true }).waitFor();
-  await page.getByRole('columnheader', { name: 'Month 2027', exact: true }).waitFor();
+  await page.locator('thead th').filter({ hasText: /^Month 2027$/ }).waitFor();
   assert.equal(await page.getByText('Original 2026 Show', { exact: true }).count(), 1);
   assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('test-db')).years[2027]), {});
   const templateDownload = page.waitForEvent('download');
@@ -131,6 +155,22 @@ try {
   await waitText('Imported 2027 Show');
   await page.getByRole('button', { name: 'Show Management', exact: true }).click();
   await waitText('Imported 2027 Show');
+  // Check ordinary write access against the isolated Firebase fixture.
+  await page.getByRole('button', { name: 'Add show', exact: true }).click();
+  await page.getByRole('heading', { name: 'New Show', exact: true }).waitFor();
+  const addedId = new URL(page.url()).pathname.split('/').at(-1);
+  const addedShow = () => page.evaluate(id => JSON.parse(localStorage.getItem('test-db')).years[2027].shows[id], addedId);
+  assert.equal((await addedShow()).name, 'New Show');
+  await page.getByRole('button', { name: 'Show Management', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit details for New Show' }).click();
+  await page.getByLabel('Dealership', { exact: true }).fill('Test dealer');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  assert.equal((await addedShow()).dealership, 'Test dealer');
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: 'Delete New Show' }).click();
+  await waitText('Show deleted successfully');
+  assert.equal(await addedShow(), undefined);
   await page.reload();
   await waitText('Imported 2027 Show');
   await page.getByRole('button', { name: 'Finance Result', exact: true }).click();
@@ -144,6 +184,27 @@ try {
   await waitText('Original 2026 Show');
   assert.equal(await page.getByRole('button', { name: 'Import Excel', exact: true }).count(), 0);
   assert.equal(await page.getByText('Imported 2027 Show', { exact: true }).count(), 0);
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('test-account-access')), null);
+
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.goto(origin + '/emailjs?year=2027');
+  await waitText('Admin sign in');
+  assert.equal(await page.getByText(/^(EmailJS Settings|Create account)$/i).count(), 0);
+  const username = page.getByLabel('Username', { exact: true });
+  const password = page.getByLabel('Password', { exact: true });
+  assert.equal(await username.inputValue(), '');
+  assert.equal(await password.inputValue(), '');
+  await username.fill(fixture.authAccounts.staff.username);
+  await password.fill(fixture.authAccounts.staff.password);
+  await password.press('Enter');
+  await waitText('Invalid admin username or password.');
+  assert.equal(await page.getByText('EmailJS Settings', { exact: true }).count(), 0);
+  await username.fill(fixture.authAccounts.admin.username);
+  await password.fill(fixture.authAccounts.admin.password);
+  await password.press('Enter');
+  await waitText('EmailJS Settings');
+  await page.getByRole('button', { name: 'Logout', exact: true }).click();
+  await checkGuestDashboard(2027);
   assert.deepEqual(errors, []);
-  console.log('PASS: 2026 isolation, 2027 template/import/export/reimport, Dashboard, Calendar, Show Management, reload, mobile and switching back.');
+  console.log('PASS: account-free access, legacy login redirect, year isolation, finance import/export, mobile, admin sign-in and logout.');
 } finally { await browser.close(); }
